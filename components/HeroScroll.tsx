@@ -38,6 +38,7 @@ const tall = [[0.12, 0.9, -24], [0.5, 0.94, 12], [0.88, 0.89, 21], [0.2, 0.74, 3
 
 /**
  * Three scenes after the rail. The hero stays on screen while the page scrolls behind it:
+ * The scenes only play on the way down; on the way up the hero goes straight back to the rail.
  * 1 the rail bends into a round rack that turns, 2 everything drops in a heap, 3 it fans out over the shop's name.
  */
 export function HeroScroll({ products, home, busy, onLeave }: Props) {
@@ -57,7 +58,9 @@ export function HeroScroll({ products, home, busy, onLeave }: Props) {
 
     const unit = () => section.offsetHeight * STEP;
     const top = () => track.getBoundingClientRect().top + window.scrollY;
-    const scene = () => clamp(Math.round((window.scrollY - top()) / unit()), 0, LAST);
+    // Resting: the rail is shown wherever the page is, until the visitor is at the top or scrolls down again.
+    let resting = false, fade: Animation | null = null;
+    const scene = () => (resting ? 0 : clamp(Math.round((window.scrollY - top()) / unit()), 0, LAST));
     let shown = scene(), spin = 0, frame = 0, last = 0;
 
     const pose = (n: number, i: number): Pose => {
@@ -110,12 +113,36 @@ export function HeroScroll({ products, home, busy, onLeave }: Props) {
       ticks.forEach((t, i) => t.classList.toggle('now', i === Math.round(shown)));
     };
 
+    /** The scene on screen fades and the rail is there again. */
+    const toRail = () => {
+      resting = window.scrollY - top() > 2;
+      section.classList.remove('moving');
+      section.classList.add('fading');
+      section.style.setProperty('--gone', '0');
+      fade = el.animate({ opacity: [1, 0] }, { duration: 350, easing: 'ease-out' });
+      fade.onfinish = () => {
+        fade = null;
+        shown = 0;
+        section.classList.remove('fading');
+        draw();
+        wake();
+      };
+    };
+
     const tick = (now: number) => {
+      if (fade) { frame = 0; return; }
+      if (window.scrollY - top() <= 2) resting = false;
+      else if (!resting && track.getBoundingClientRect().bottom <= 0) {
+        // out of sight: get the rail ready for the way back up
+        resting = true;
+        shown = 0;
+      }
       const passed = Math.min(50, now - last), goal = scene();
       last = now;
       if (goal > 0 && live.current.busy) live.current.onLeave();
+      if (!still && goal < shown) { frame = 0; toRail(); return; }
       if (still) shown = goal;
-      else if (!(live.current.busy && shown === 0)) shown = goal > shown ? Math.min(goal, shown + passed / MOVE) : Math.max(goal, shown - passed / MOVE);
+      else if (!(live.current.busy && shown === 0)) shown = Math.min(goal, shown + passed / MOVE);
       const turning = !still && shown > 0.5 && shown < 1.5;
       if (turning) spin += passed * 0.00042;
       draw();
@@ -124,11 +151,12 @@ export function HeroScroll({ products, home, busy, onLeave }: Props) {
     };
     const wake = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
 
-    /** One scene on or back. False when the page itself should scroll. */
+    /** Down: the next scene. Up: back to the rail. False when the page itself should scroll. */
     const step = (way: number) => {
       const y = window.scrollY - top(), now = scene();
-      if (y > unit() * LAST + 2 || y < -2 || now + way < 0 || now + way > LAST) return false;
-      window.scrollTo({ top: top() + (now + way) * unit(), behavior: 'instant' });
+      if (y > unit() * LAST + 2 || y < -2 || (way < 0 ? y <= 2 : now === LAST)) return false;
+      if (way > 0) resting = false;
+      window.scrollTo({ top: top() + (way > 0 ? (now + 1) * unit() : 0), behavior: 'instant' });
       wake();
       return true;
     };
@@ -177,6 +205,7 @@ export function HeroScroll({ products, home, busy, onLeave }: Props) {
     window.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => {
       cancelAnimationFrame(frame);
+      if (fade) { fade.onfinish = null; fade.cancel(); section.classList.remove('fading'); }
       window.removeEventListener('scroll', wake);
       window.removeEventListener('resize', wake);
       window.removeEventListener('wheel', onWheel);

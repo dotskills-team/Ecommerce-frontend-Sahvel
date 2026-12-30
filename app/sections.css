@@ -41,7 +41,7 @@
 .hero-scroll { position: relative; height: calc(100svh * 2.35); }
 .hero-scroll > .rail-section { position: sticky; top: 0; height: 100svh; min-height: 0; overflow: clip; }
 .scenes { position: absolute; inset: 0; z-index: 4; overflow: clip; pointer-events: none; color: var(--ink); visibility: hidden; }
-.moving .scenes { visibility: visible; }
+.moving .scenes, .fading .scenes { visibility: visible; }
 .moving .rail { visibility: hidden; }
 .moving .rail-foot { opacity: calc(1 - var(--gone)); pointer-events: none; }
 .scene-back { position: absolute; inset: 0; clip-path: circle(0); }
