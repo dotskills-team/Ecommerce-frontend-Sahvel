@@ -1,0 +1,143 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { asset } from '@/lib/asset';
+import { categories } from '@/lib/categories';
+import type { Product } from '@/lib/types';
+import { HeroPiece } from './HeroPiece';
+
+/** What the hero turns into for each piece. All light enough for the header's dark text. */
+const scenes: Record<string, { back: string; text: string; category: string }> = {
+  trench: { back: '#e2b7b0', text: '#3d1219', category: 'jackets' },
+  parka: { back: '#c3ccb4', text: '#22291d', category: 'jackets' },
+  shirt: { back: '#ee918c', text: '#3c0a10', category: 'shirts' },
+  navy: { back: '#a8bddb', text: '#101f38', category: 'blazers' },
+  dress: { back: '#b5ddd5', text: '#06363a', category: 'shirts' },
+  leather: { back: '#f3bb94', text: '#35170b', category: 'jackets' },
+  beige: { back: '#a5b99d', text: '#1c2a18', category: 'blazers' },
+  grey: { back: '#ecc868', text: '#33260a', category: 'blazers' },
+};
+const plain = { back: '#f6f5f8', text: '#0d0d10', category: 'jackets' };
+
+export function Rail({ products }: { products: Product[] }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  const drag = useRef({ active: false, moved: false, x: 0, left: 0 });
+  const section = useRef<HTMLElement>(null);
+  const hangBack = useRef<HTMLButtonElement>(null);
+  /** pieces off the rail: at most one is staying, the others are on their way back */
+  const [off, setOff] = useState<{ id: string; leaving: boolean }[]>([]);
+  const [turns, setTurns] = useState(0);
+  const [flood, setFlood] = useState({ under: plain.back, over: plain.back, x: 0, y: 0, n: 0 });
+  const home = useCallback((id: string) => scroller.current?.querySelector(`[data-piece="${id}"]`)?.getBoundingClientRect(), []);
+
+  const shown = products.find((p) => off.some((o) => o.id === p.id && !o.leaving));
+  const scene = (shown && scenes[shown.id]) ?? plain;
+  const category = categories.find((c) => c.id === scene.category)!;
+
+  /** Take a piece down (the one that was down goes back), or with null just hang it back. */
+  const change = useCallback((next: Product | null) => {
+    const spot = home(next?.id ?? shown?.id ?? ''), box = section.current!.getBoundingClientRect();
+    const back = ((next && scenes[next.id]) ?? plain).back;
+    setOff((list) => [...list.map((o) => ({ ...o, leaving: true })), ...(next ? [{ id: next.id, leaving: false }] : [])]);
+    setFlood((f) => ({
+      under: f.over, over: back, n: f.n + 1,
+      x: spot ? spot.left + spot.width / 2 - box.left : 0,
+      y: spot ? spot.top + spot.height / 2 - box.top : 0,
+    }));
+  }, [home, shown?.id]);
+  const gone = useCallback((id: string) => {
+    setOff((list) => list.filter((o) => o.id !== id));
+    // keyboard users go on from the hanger they left
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) scroller.current?.querySelector<HTMLElement>(`button:has([data-piece="${id}"])`)?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!shown) return;
+    hangBack.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) change(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shown, change]);
+
+  // Hangers lag behind the rail: a damped spring driven by scroll speed.
+  useEffect(() => {
+    const el = scroller.current!;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let last = el.scrollLeft, angle = 0, speed = 0, frame = 0;
+    const tick = () => {
+      const push = el.scrollLeft - last;
+      last = el.scrollLeft;
+      speed = (speed + push * 0.09 - angle * 0.07) * 0.9;
+      angle = Math.max(-14, Math.min(14, angle + speed));
+      el.style.setProperty('--sway', `${angle.toFixed(2)}deg`);
+      frame = Math.abs(angle) + Math.abs(speed) > 0.02 || drag.current.active ? requestAnimationFrame(tick) : 0;
+    };
+    const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
+    el.addEventListener('scroll', wake, { passive: true });
+    return () => { el.removeEventListener('scroll', wake); cancelAnimationFrame(frame); };
+  }, []);
+
+  function onPointerMove(e: React.PointerEvent) {
+    const d = drag.current;
+    if (marker.current) marker.current.style.translate = `${e.clientX}px ${e.clientY}px`;
+    if (!d.active) return;
+    if (Math.abs(e.clientX - d.x) > 6) d.moved = true;
+    if (d.moved) scroller.current!.scrollLeft = d.left - (e.clientX - d.x);
+  }
+
+  return (
+    <section id="rail" ref={section} className={shown ? 'rail-section on' : 'rail-section'} style={{ color: scene.text }}>
+      <div className="hero-back" style={{ background: flood.under }} aria-hidden>
+        <span key={flood.n} style={{ background: flood.over, '--x': `${flood.x}px`, '--y': `${flood.y}px` } as React.CSSProperties} />
+      </div>
+      <div
+        ref={scroller}
+        className="rail"
+        onPointerDown={(e) => {
+          drag.current = { active: e.pointerType === 'mouse', moved: false, x: e.clientX, left: scroller.current!.scrollLeft };
+        }}
+        onPointerEnter={onPointerMove}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => { drag.current.active = false; }}
+        onPointerLeave={() => { drag.current.active = false; }}
+        onClickCapture={(e) => { if (drag.current.moved) { e.preventDefault(); e.stopPropagation(); drag.current.moved = false; } }}
+      >
+        <ul>
+          {products.map((p, i) => (
+            <li key={p.id} style={{ '--cm': p.cm, '--hook': p.image.hook, '--i': i } as React.CSSProperties}>
+              <button
+                aria-label={`View ${p.name}`}
+                onClick={() => change(p)}
+                className={off.some((o) => o.id === p.id) ? 'taken' : undefined}
+              >
+                <img data-piece={p.id} src={asset(`/products/${p.id}.webp`)} alt={p.name} width={p.image.width} height={p.image.height} draggable={false} fetchPriority={i < 4 ? 'high' : 'auto'} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <span ref={marker} className="marker wide" aria-hidden>View</span>
+      </div>
+      {off.map((o) => (
+        <HeroPiece key={o.id} product={products.find((p) => p.id === o.id)!} leaving={o.leaving} turns={turns} home={home} onGone={gone} />
+      ))}
+      <div className="rail-foot">
+        <h1 key={`title-${shown?.id ?? 'rail'}`}>{shown?.name ?? 'The Rail'}</h1>
+        {shown ? (
+          <div className="hero-info" key={`info-${shown.id}`}>
+            <p role="status">{shown.fabric}. {shown.detail}</p>
+            <div className="hero-tools">
+              <button className="wide" onClick={() => setTurns((n) => n + 1)}>Turn</button>
+              <button ref={hangBack} className="wide" onClick={() => change(null)}>Hang it back</button>
+            </div>
+            <a className="wide" href={`#${category.id}`}>See all {category.short}</a>
+          </div>
+        ) : (
+          <p className="wide">Tap a piece to take it down.<br />Turn it to see the back.<br />Drag the rail to see more.</p>
+        )}
+      </div>
+    </section>
+  );
+}

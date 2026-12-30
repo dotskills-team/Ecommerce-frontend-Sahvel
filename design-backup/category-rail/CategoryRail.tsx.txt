@@ -1,0 +1,63 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { photo } from '@/lib/asset';
+import { categories } from '@/lib/categories';
+
+const N = categories.length;
+
+/**
+ * The categories as very large names beside a moving rail. The name under the mouse (or in focus)
+ * brings its piece round to the front and floods the section with its colour.
+ * Without a mouse, scrolling past the section does the same.
+ */
+export function CategoryRail({ notes }: { notes: Record<string, string> }) {
+  const section = useRef<HTMLElement>(null);
+  const [{ now, before }, set] = useState({ now: 0, before: 0 });
+  const show = (i: number) => set((s) => (s.now === i ? s : { now: i, before: s.now }));
+
+  useEffect(() => {
+    const touch = matchMedia('(hover: none), (max-width: 900px)');
+    const onScroll = () => {
+      if (!touch.matches) return;
+      const box = section.current!.getBoundingClientRect(), H = window.innerHeight;
+      const start = H * 0.4, way = Math.max(200, start - (H * 0.8 - box.height));
+      show(Math.max(0, Math.min(N - 1, Math.floor(((start - box.top) / way) * N))));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return (
+    <section ref={section} className="cats" style={{ background: categories[before].tint }}>
+      <span key={now} className="cats-flood" style={{ background: categories[now].tint }} aria-hidden />
+      <div className="cats-list">
+        <h2 className="wide">Shop by category</h2>
+        <ul>
+          {categories.map((c, i) => (
+            <li key={c.id} className={i === now ? 'now' : undefined}>
+              <Link href={`/shop/${c.id}`} onPointerEnter={(e) => { if (e.pointerType === 'mouse') show(i); }} onFocus={() => show(i)}>
+                <span className="cats-name">{c.name}</span>
+                <span className="cats-note">{notes[c.id]}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {/* the same link as the name in front, for people who click the piece itself */}
+      <Link className="cats-stage" href={`/shop/${categories[now].id}`} tabIndex={-1} aria-hidden>
+        {categories.map((c, i) => {
+          // places from the front, the short way round the loop: -2 to 3
+          const away = ((i - now + N + 2) % N) - 2;
+          return (
+            <span key={c.id} className="cats-piece" style={{ '--away': away, '--far': Math.min(1, Math.abs(away)), opacity: Math.abs(away) > 1 ? 0 : 1, zIndex: 3 - Math.abs(away) } as React.CSSProperties}>
+              <img key={away === 0 ? 'front' : 'side'} src={photo(c.cover)} alt="" />
+            </span>
+          );
+        })}
+      </Link>
+    </section>
+  );
+}
