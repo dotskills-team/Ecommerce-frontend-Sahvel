@@ -14,7 +14,7 @@ export default async function HomePage() {
   // const [looks, lookPieces] = await Promise.all([getLooks(), getLookPieces()]);
   const jeans = trousers.filter((p) => p.name.includes('Jeans'));
   const notes = Object.fromEntries(Object.entries({ jackets, shirts, trousers, knitwear, tees, blazers }).map(([id, list]) => [id, {
-    en: `${list.length} pieces, from ${lowest(list)}`, bn: `${count(list.length, 'bn')}টি, ${lowest(list, 'bn')} থেকে`,
+    en: list.length ? `${list.length} pieces, from ${lowest(list)}` : 'Coming soon', bn: list.length ? `${count(list.length, 'bn')}টি, ${lowest(list, 'bn')} থেকে` : 'শিগগিরই আসছে',
   }]));
   return (
     <main>

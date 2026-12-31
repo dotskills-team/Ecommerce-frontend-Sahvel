@@ -25,13 +25,13 @@ export function ProductCard({ product }: { product: Product }) {
         {p.photos.slice(0, 2).map((name) => <img key={name} src={photo(name)} alt="" loading="lazy" />)}
         <div className="card-sizes">
           {p.sizes.map((s) => (
-            <AddButton key={s} items={[{ productId: p.id, size: s }]} className="" done="✓" label={t(`Add ${p.name}, size ${s}, to bag`, `${p.name}, সাইজ ${s}, ব্যাগে রাখুন`)}>{s}</AddButton>
+            <AddButton key={s} disabled={p.available && !p.available.includes(s)} items={[{ productId: p.id, size: s }]} className="" done="✓" label={t(`Add ${p.name}, size ${s}, to bag`, `${p.name}, সাইজ ${s}, ব্যাগে রাখুন`)}>{s}</AddButton>
           ))}
         </div>
       </div>
       <h3><Link href={`/product/${p.id}`}>{p.name}</Link></h3>
       <p className="card-fabric">{p.fabric}</p>
-      <p className="price">{cash(p.price)}</p>
+      <p className="price">{cash(p.price)} {p.was && <s>{cash(p.was)}</s>}{p.available?.length === 0 && <span className="sold-out">{t('Sold out', 'স্টকে নেই')}</span>}</p>
     </article>
   );
 }

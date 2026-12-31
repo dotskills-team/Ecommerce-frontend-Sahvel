@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { photo } from '@/lib/asset';
 import { answer, hello, type Memory, type Reply } from '@/lib/chat';
-import type { Product } from '@/lib/types';
+import type { ShopInfo } from '@/lib/shop';
+import { loadProducts } from '@/lib/products';
 import { useLang } from './Lang';
 
 type Said = { id: number; mine: boolean } & Partial<Omit<Reply, 'memory'>>;
 
 /** The shop assistant in the corner. What it says comes from lib/chat.ts. */
-export function Chat({ products }: { products: Product[] }) {
+export function Chat({ shop }: { shop: ShopInfo }) {
   const { lang, t, of, cash } = useLang();
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState<Said[]>([]);
@@ -24,6 +25,7 @@ export function Chat({ products }: { products: Product[] }) {
   const opened = useRef(false);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { if (open) loadProducts().catch(() => {}); }, [open]);
   useEffect(() => {
     if (open) input.current?.focus({ preventScroll: true });
     else if (opened.current) button.current?.focus({ preventScroll: true });
@@ -43,8 +45,14 @@ export function Chat({ products }: { products: Product[] }) {
     setText('');
     setSaid((s) => [...s, { id: s.length + 1, mine: true, text: clean }]);
     setWaiting(true);
-    timer.current = setTimeout(() => {
-      const { memory: next, ...reply } = answer(clean, products, memory.current ?? { lang, filter: {}, shown: 0 });
+    timer.current = setTimeout(async () => {
+      const products = await loadProducts().catch(() => null);
+      if (!products) {
+        setSaid((s) => [...s, { id: s.length + 1, mine: false, text: t('I cannot answer right now. Please try again in a moment.', 'এখন উত্তর দিতে পারছি না। একটু পরে আবার লিখুন।') }]);
+        setWaiting(false);
+        return;
+      }
+      const { memory: next, ...reply } = answer(clean, products, memory.current ?? { lang, filter: {}, shown: 0 }, shop);
       memory.current = next;
       setSaid((s) => [...s, { id: s.length + 1, mine: false, ...reply }]);
       setWaiting(false);

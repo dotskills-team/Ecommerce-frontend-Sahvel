@@ -10,7 +10,11 @@ export type Product = {
   fabric: string;
   /** whole taka */
   price: number;
+  /** the price before a running sale; only set when there is one */
+  was?: number;
   sizes: string[];
+  /** the sizes in stock; not set in the sample data, where everything can be chosen */
+  available?: string[];
   /** names in public/photos, main photo first */
   photos: string[];
   /** light background colour that suits the piece */

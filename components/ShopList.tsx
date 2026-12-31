@@ -11,6 +11,8 @@ const prices = [
   { id: 'mid', en: `${money(1500)} to ${money(3000)}`, bn: `${money(1500, 'bn')} থেকে ${money(3000, 'bn')}`, test: (n: number) => n >= 1500 && n <= 3000 },
   { id: 'high', en: `Over ${money(3000)}`, bn: `${money(3000, 'bn')}-এর বেশি`, test: (n: number) => n > 3000 },
 ];
+/** cards drawn at first and with each press of "show more" */
+const STEP = 60;
 const letters = ['S', 'M', 'L', 'XL', 'XXL'];
 const rank = (s: string) => (letters.includes(s) ? letters.indexOf(s) : 100 + Number(s));
 
@@ -20,6 +22,7 @@ export function ShopList({ products }: { products: Product[] }) {
   const [size, setSize] = useState('');
   const [price, setPrice] = useState('');
   const [sort, setSort] = useState('');
+  const [shown, setShown] = useState(STEP);
 
   const sizes = [...new Set(products.flatMap((p) => p.sizes))].sort((a, b) => rank(a) - rank(b));
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -49,7 +52,12 @@ export function ShopList({ products }: { products: Product[] }) {
         </select>
         <p role="status">{t(`${found.length} ${found.length === 1 ? 'piece' : 'pieces'}`, `${count(found.length, lang)}টি কাপড়`)}</p>
       </div>
-      {found.length ? <ProductGrid products={found} /> : (
+      {found.length ? (
+        <>
+          <ProductGrid products={found.slice(0, shown)} />
+          {found.length > shown && <div className="nothing"><button className="line wide" onClick={() => setShown(shown + STEP)}>{t('Show more clothes', 'আরও কাপড় দেখুন')}</button></div>}
+        </>
+      ) : (
         <div className="nothing">
           <p>{t('No clothes match these filters.', 'এই বাছাইয়ে কোনো কাপড় নেই।')}</p>
           <button className="line wide" onClick={clear}>{t('Clear filters', 'বাছাই মুছুন')}</button>

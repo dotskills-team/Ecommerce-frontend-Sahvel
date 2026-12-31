@@ -1,10 +1,11 @@
 import { count, money as cash } from './money';
 import { site } from './site';
+import type { ShopInfo } from './shop';
 import type { Lang, Product } from './types';
 
 /**
  * The shop assistant's answers. No AI service: it looks for known words in Bangla, Banglish or English
- * and answers from the catalogue and lib/site.ts. To teach it a word, add it to a list below.
+ * and answers from the catalogue, lib/site.ts and what the owner wrote in the dashboard (Settings). To teach it a word, add it to a list below.
  */
 type Filter = { kind?: string; colour?: string; size?: string; min?: number; max?: number; words?: string[]; sort?: 'up' | 'down' };
 /** What was asked before, so "in black?" or "show more" can follow. */
@@ -109,7 +110,7 @@ export const hello: Record<Lang, string[]> = {
   en: ['Show me jackets', 'Clothes under ৳1,000', 'Where is the shop?', 'How do I order?'],
 };
 
-export function answer(message: string, products: Product[], memory: Memory): Reply {
+export function answer(message: string, products: Product[], memory: Memory, info?: ShopInfo): Reply {
   const text = tidy(message.replace(/৳/g, ' ')), tokens = text.split(/[^a-z0-9\u0980-\u09ff]+/).filter(Boolean);
   const lang: Lang = tokens.some((t) => bangla.test(t)) || tokens.some((t) => banglish.has(t)) ? 'bn' : tokens.some((t) => /^(the|is|are|do|does|you|have|show|me|under|how|what|where|in|any|i|want|need|can|a|hello|hi|thanks|please|more|over|with|for)$/.test(t)) ? 'en' : memory.lang;
   const t = (bn: string, en: string) => (lang === 'bn' ? bn : en);
@@ -119,8 +120,20 @@ export function answer(message: string, products: Product[], memory: Memory): Re
   const { shop, lines, note } = site.address[lang];
   const place = `${shop}, ${lines.join(', ')} (${note})`;
 
-  switch (asks.find((a) => any(tokens, a.words))?.id) {
-    // The shop has not decided these yet. Put the real answer here once it has.
+  // the owner's own answers come first
+  const own = info?.chat.find((c) => c.words.some((word) => { const parts = tidy(word).split(/[^a-z0-9\u0980-\u09ff]+/).filter(Boolean); return parts.length > 0 && parts.every((part) => tokens.includes(part)); }));
+  if (own) return say(own.answer.bn, own.answer.en);
+
+  const ask = asks.find((a) => any(tokens, a.words))?.id, areas = info?.delivery.areas ?? [];
+  const rules: Record<string, Record<Lang, string> | undefined> = info ? { delivery: info.policies.delivery, pay: info.policies.payment, back: info.policies.returns, hours: info.contact.hours } : {};
+  const rule = rules[ask ?? ''];
+  if (rule?.bn && rule.en) return say(rule.bn, rule.en);
+  if (ask === 'phone' && info?.contact.phone) return say(`দোকানের ফোন: ${info.contact.phone}`, `The shop’s phone: ${info.contact.phone}`);
+  if (ask === 'delivery' && areas.length) return say(`ডেলিভারি চার্জ: ${areas.map((a) => `${a.name.bn} ${money(a.charge)}`).join(', ')}।`, `Delivery charges: ${areas.map((a) => `${a.name.en} ${money(a.charge)}`).join(', ')}.`);
+  if (ask === 'pay' && areas.length) return say('ক্যাশ অন ডেলিভারি: কাপড় হাতে পেয়ে টাকা দেবেন।', 'Cash on delivery: you pay when the clothes arrive.');
+
+  switch (ask) {
+    // Said only while the owner has not filled these in.
     case 'delivery': return say('অনলাইন ডেলিভারি এখনও চালু হয়নি, তাই চার্জও ঠিক হয়নি। এখন দোকানে এসে কিনতে পারবেন।', 'Online delivery has not started yet, so there is no charge to quote. For now you can buy in the shop.', { link: map });
     case 'pay': return say('অনলাইন পেমেন্ট এখনও চালু হয়নি। দোকানে কীভাবে টাকা দেওয়া যায়, সেটা দোকানেই জেনে নিন।', 'Online payment is not open yet. Please ask in the shop how you can pay there.', { link: map });
     case 'back': return say('ফেরত বা বদলের নিয়ম আমার জানা নেই। কেনার আগে দোকানে জিজ্ঞেস করে নিন।', 'I don’t have the return and exchange rules. Please ask in the shop before you buy.', { link: map });
@@ -176,7 +189,8 @@ export function answer(message: string, products: Product[], memory: Memory): Re
   }
 
   switch (later.find((a) => any(tokens, a.words))?.id) {
-    case 'order': return say('কাপড়ের পেজে গিয়ে সাইজ বেছে "Add to bag" চাপুন। অনলাইনে অর্ডার শেষ করার অংশটা এখনও চালু হয়নি, তাই আপাতত দোকানে এসে কিনতে হবে।', 'Open a piece, choose a size and press “Add to bag”. Online checkout is not open yet, so for now please buy in the shop.', { link: map });
+    case 'order': if (areas.length) return say('কাপড়ের পেজে সাইজ বেছে ব্যাগে রাখুন, তারপর ব্যাগ খুলে "অর্ডার করুন" চাপুন। কাপড় হাতে পেয়ে টাকা দেবেন।', 'Choose a size and add the piece to your bag, then open the bag and press “Order now”. You pay when it arrives.', { link: { href: '/checkout', label: t('অর্ডার করুন', 'Order now') } });
+      return say('কাপড়ের পেজে গিয়ে সাইজ বেছে "Add to bag" চাপুন। অনলাইনে অর্ডার শেষ করার অংশটা এখনও চালু হয়নি, তাই আপাতত দোকানে এসে কিনতে হবে।', 'Open a piece, choose a size and press “Add to bag”. Online checkout is not open yet, so for now please buy in the shop.', { link: map });
     case 'maker': return say('এই ওয়েবসাইট Dotskills বানিয়েছে।', 'This website was developed by Dotskills.');
     case 'thanks': return say('আপনাকেও ধন্যবাদ!', 'You’re welcome!');
     case 'hello': return say('আসসালামু আলাইকুম! কী ধরনের কাপড় খুঁজছেন?', 'Hello! What are you looking for?', { chips: hello[lang] });

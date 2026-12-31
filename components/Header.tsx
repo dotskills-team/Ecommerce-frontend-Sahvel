@@ -56,6 +56,7 @@ export function Header() {
           <Link href="/" onClick={() => setOpen(null)}>{t('Home', 'হোম')}</Link>
           <Link href="/shop" onClick={() => setOpen(null)}>{t('Shop all', 'সব কাপড়')}</Link>
           {categories.map((c) => <Link key={c.id} href={`/shop/${c.id}`} onClick={() => setOpen(null)}>{t(c.name, c.bn.name)}</Link>)}
+          <Link href="/track" onClick={() => setOpen(null)}>{t('My order', 'আমার অর্ডার')}</Link>
           <a href="#shop" onClick={() => setOpen(null)}>{t('Our shop', 'আমাদের দোকান')}</a>
         </nav>
       </Modal>
@@ -88,7 +89,7 @@ export function Header() {
               ))}
             </ul>
             <p className="total"><span>{t('Total', 'মোট')}</span><b>{cash(total)}</b></p>
-            <button className="solid wide" disabled>{t('Checkout opens soon', 'অনলাইন অর্ডার শিগগিরই চালু হবে')}</button>
+            <Link className="solid wide link-button" href="/checkout" onClick={() => setOpen(null)}>{t('Order now', 'অর্ডার করুন')}</Link>
           </>
         )}
       </Modal>

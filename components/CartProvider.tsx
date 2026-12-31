@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { loadProducts } from '@/lib/products';
 import type { CartLine, Product } from '@/lib/types';
 
 type Cart = {
@@ -8,19 +9,22 @@ type Cart = {
   count: number;
   total: number;
   add: (items: { productId: string; size: string }[]) => void;
+  /** false until the saved bag and its products have been read */
+  ready: boolean;
+  clear: () => void;
   setQty: (productId: string, size: string, qty: number) => void;
 };
 
 const CartContext = createContext<Cart | null>(null);
 const KEY = 'sahvel-cart-v1';
 
-function load(products: Product[]): CartLine[] {
+function load(): CartLine[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
     if (!Array.isArray(saved)) return [];
     return saved.filter(
       (l): l is CartLine =>
-        Number.isInteger(l?.qty) && l.qty > 0 && products.some((p) => p.id === l.productId && p.sizes.includes(l.size)),
+        Number.isInteger(l?.qty) && l.qty > 0 && typeof l.productId === 'string' && typeof l.size === 'string',
     );
   } catch {
     return [];
@@ -28,10 +32,21 @@ function load(products: Product[]): CartLine[] {
 }
 
 /** Only ids, sizes and quantities are stored; prices always come from the catalogue. */
-export function CartProvider({ products, children }: { products: Product[]; children: React.ReactNode }) {
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const [products, setProducts] = useState<Product[] | null>(null);
   const [saved, setSaved] = useState<CartLine[] | null>(null);
 
-  useEffect(() => setSaved(load(products)), [products]);
+  useEffect(() => setSaved(load()), []);
+  // an empty bag needs no product list
+  const needed = !products && !!saved?.length;
+  useEffect(() => {
+    if (!needed) return;
+    let off = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const read = () => loadProducts().then((list) => { if (!off) setProducts(list); }, () => { if (!off) timer = setTimeout(read, 3000); });
+    void read();
+    return () => { off = true; clearTimeout(timer); };
+  }, [needed]);
   useEffect(() => {
     if (!saved) return;
     try {
@@ -61,17 +76,19 @@ export function CartProvider({ products, children }: { products: Product[]; chil
 
   const value = useMemo<Cart>(() => {
     const lines = (saved ?? []).flatMap((l) => {
-      const product = products.find((p) => p.id === l.productId);
+      const product = products?.find((p) => p.id === l.productId && p.sizes.includes(l.size));
       return product ? [{ ...l, product }] : [];
     });
     return {
       lines,
       count: lines.reduce((n, l) => n + l.qty, 0),
       total: lines.reduce((n, l) => n + l.qty * l.product.price, 0),
+      ready: saved !== null && !needed,
+      clear: () => setSaved([]),
       add,
       setQty,
     };
-  }, [saved, products, add, setQty]);
+  }, [saved, products, needed, add, setQty]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

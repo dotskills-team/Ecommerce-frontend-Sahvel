@@ -3,10 +3,8 @@ import type { CategoryId } from './categories';
 import type { Product, RailPiece } from './types';
 
 /**
- * The only place the storefront reads products from.
- * SAMPLE DATA: names, prices, fabrics and photos are placeholders until the shop's own
- * stock is entered. Replace the bodies of the exported functions with MySQL
- * queries; no component has to change.
+ * The only place the storefront reads products from: the backend when API_URL is set (.env.local), else the sample products below.
+ * SAMPLE DATA: names, prices, fabrics and photos are placeholders until the shop's own stock is entered in the dashboard.
  *
  * Photos are public/photos/{name}.webp: only the piece, on a transparent background. The first one is the main photo.
  * tint is the colour that fills the tile on hover and the product page.
@@ -63,7 +61,7 @@ const shelves: Record<CategoryId, Omit<Product, 'category' | 'bn'>[]> = {
   ],
 };
 
-const products: Product[] = (Object.keys(shelves) as CategoryId[]).flatMap((category) => shelves[category].map((p) => {
+const samples: Product[] = (Object.keys(shelves) as CategoryId[]).flatMap((category) => shelves[category].map((p) => {
   // a product without a Bangla text yet shows its English one
   const [name, detail] = banglaTexts[p.id] ?? [p.name, p.detail];
   return { ...p, category, bn: { name, detail, fabric: banglaFabrics[p.fabric] ?? p.fabric } };
@@ -87,22 +85,64 @@ const rail: Record<string, Pick<RailPiece, 'image' | 'cm'>> = {
   'stripe-linen': { image: { width: 821, height: 1100, hook: 0.485 }, cm: 86 },
 };
 
-export async function getProducts(): Promise<Product[]> {
-  return products;
+const API_URL = process.env.PREVIEW === '1' ? undefined : process.env.API_URL?.replace(/\/$/, '');
+type ApiProduct = Product & { salePrice?: number; rail?: Pick<RailPiece, 'image' | 'cm'> };
+
+/** Reads the backend; the answer is kept for 30 seconds. While developing without the backend the samples are used instead. */
+async function read<T>(path: string): Promise<T | undefined> {
+  if (!API_URL) return undefined;
+  try {
+    const res = await fetch(API_URL + path, { next: { revalidate: 30 }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`${path}: ${res.status}`);
+    return await res.json();
+  } catch (error) {
+    // on the live site an error keeps the last good page; showing sample prices to customers would be worse
+    if (process.env.NODE_ENV === 'production') throw error;
+    console.warn('The backend does not answer, showing the sample products.', String(error));
+    return undefined;
+  }
 }
 
+const shape = ({ salePrice, ...p }: ApiProduct): ApiProduct => (salePrice === undefined ? p : { ...p, price: salePrice, was: p.price });
+const sampleRail = () => Object.entries(rail).map(([id, piece]) => ({ ...samples.find((p) => p.id === id)!, ...piece }));
+
+let kept: { at: number; list: Promise<Product[]> } | undefined;
+
+/** One list for all pages that are built in the same 10 seconds: in a rush every visitor would otherwise make the server read it again. */
+export function getProducts(): Promise<Product[]> {
+  if (kept && Date.now() - kept.at < 10_000) return kept.list;
+  const mine = { at: Date.now(), list: readProducts() };
+  mine.list.catch(() => { if (kept === mine) kept = undefined; });
+  return (kept = mine).list;
+}
+
+async function readProducts(): Promise<Product[]> {
+  type Answer = { items: ApiProduct[]; pages: number };
+  const first = await read<Answer>('/products?limit=100');
+  if (!first) return samples;
+  const rest = await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => read<Answer>(`/products?limit=100&page=${i + 2}`)));
+  return [first, ...rest].flatMap((page) => page?.items ?? []).map(shape);
+}
+
+/** The pieces hanging in the hero and "New in" are chosen in the dashboard, under Settings. */
+const getHome = () => read<{ hero: ApiProduct[]; newIn: ApiProduct[] }>('/home');
+
 export async function getRail(): Promise<RailPiece[]> {
-  return Object.entries(rail).map(([id, piece]) => ({ ...products.find((p) => p.id === id)!, ...piece }));
+  const home = await getHome();
+  if (!home?.hero.length) return sampleRail();
+  return home.hero.map(({ rail: hanging, ...p }) => ({ ...shape(p), ...hanging! }));
 }
 
 export async function getNew(): Promise<Product[]> {
-  return newIds.map((id) => products.find((p) => p.id === id)!);
+  const home = await getHome();
+  if (home?.newIn.length) return home.newIn.map(shape);
+  return home ? (await getProducts()).slice(0, 5) : newIds.map((id) => samples.find((p) => p.id === id)!);
 }
 
 export async function getCategory(category: CategoryId): Promise<Product[]> {
-  return products.filter((p) => p.category === category);
+  return (await getProducts()).filter((p) => p.category === category);
 }
 
 export async function getProduct(id: string): Promise<Product | undefined> {
-  return products.find((p) => p.id === id);
+  return (await getProducts()).find((p) => p.id === id);
 }

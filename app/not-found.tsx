@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { T } from '@/components/Lang';
+import { StoreShell } from '@/components/StoreShell';
 
 export default function NotFound() {
   return (
+    <StoreShell>
     <main className="page">
       <h1><T en="Page not found" bn="পেজটি পাওয়া যায়নি" /></h1>
       <div className="nothing">
@@ -10,5 +12,6 @@ export default function NotFound() {
         <Link className="solid wide link-button" href="/shop"><T en="See all clothes" bn="সব কাপড় দেখুন" /></Link>
       </div>
     </main>
+    </StoreShell>
   );
 }

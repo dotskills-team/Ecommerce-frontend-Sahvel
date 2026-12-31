@@ -55,6 +55,7 @@ export function CategoryWall({ notes }: { notes: Record<string, { en: string; bn
 /** The newest piece large, the next four beside it. */
 export function NewIn({ products }: { products: Product[] }) {
   const [first, ...rest] = products;
+  if (!first) return null;
   return (
     <section className="block">
       <div className="block-head">
@@ -103,4 +104,4 @@ export function Banner({ title, text, href, link, back, photos }: BannerProps) {
   );
 }
 
-export const lowest = (products: Product[], lang: Lang = 'en') => money(Math.min(...products.map((p) => p.price)), lang);
+export const lowest = (products: Product[], lang: Lang = 'en') => (products.length ? money(Math.min(...products.map((p) => p.price)), lang) : '');
