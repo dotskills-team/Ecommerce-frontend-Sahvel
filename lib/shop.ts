@@ -1,3 +1,4 @@
+import { building } from './backend-down';
 import type { ShopCategory } from './categories';
 import type { Lang } from './types';
 
@@ -28,7 +29,7 @@ export async function getShop(): Promise<ShopInfo> {
     if (!res.ok) throw new Error(`settings: ${res.status}`);
     return await res.json();
   } catch (error) {
-    if (NODE_ENV === 'production') throw error;
+    if (NODE_ENV === 'production' && !building()) throw error;
     return empty;
   }
 }

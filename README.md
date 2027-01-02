@@ -12,7 +12,7 @@ Products, stock, orders and staff live in the backend, a separate repository (`s
 Website: http://localhost:3000. Dashboard and POS: http://localhost:3000/dashboard
 
     npm run dev            # only the website
-    npm run build && npm start   # needs the backend running
+    npm run build && npm start   # start the backend first; a build without it works, but the shop stays empty until the backend answers
     npm run build:preview  # static copy of the homepage in out/, without the backend
 
 Online orders open when the owner adds a delivery area under Settings in the dashboard.

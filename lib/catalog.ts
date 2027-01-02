@@ -1,4 +1,5 @@
 import { banglaFabrics, banglaTexts } from './bangla';
+import { building } from './backend-down';
 import { categories, type CategoryId, type ShopCategory } from './categories';
 import type { Product, RailPiece } from './types';
 
@@ -86,6 +87,8 @@ const rail: Record<string, Pick<RailPiece, 'image' | 'cm'>> = {
 };
 
 const API_URL = process.env.PREVIEW === '1' ? undefined : process.env.API_URL?.replace(/\/$/, '');
+/** The samples are for developing and the preview only. The real site never shows them: without an answer it is built with empty lists. */
+const useSamples = !API_URL || process.env.NODE_ENV !== 'production';
 type ApiProduct = Product & { salePrice?: number; rail?: Pick<RailPiece, 'image' | 'cm'> };
 
 /** Reads the backend; the answer is kept for 30 seconds. While developing without the backend the samples are used instead. */
@@ -97,8 +100,8 @@ async function read<T>(path: string): Promise<T | undefined> {
     return await res.json();
   } catch (error) {
     // on the live site an error keeps the last good page; showing sample prices to customers would be worse
-    if (process.env.NODE_ENV === 'production') throw error;
-    console.warn('The backend does not answer, showing the sample products.', String(error));
+    if (process.env.NODE_ENV === 'production' && !building()) throw error;
+    console.warn(building() ? `The backend does not answer at ${API_URL}. ${path} stays empty until it does.` : 'The backend does not answer, showing the sample products.', String(error));
     return undefined;
   }
 }
@@ -119,7 +122,7 @@ export function getProducts(): Promise<Product[]> {
 async function readProducts(): Promise<Product[]> {
   type Answer = { items: ApiProduct[]; pages: number };
   const first = await read<Answer>('/products?limit=100');
-  if (!first) return samples;
+  if (!first) return useSamples ? samples : [];
   const rest = await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => read<Answer>(`/products?limit=100&page=${i + 2}`)));
   return onShow([first, ...rest].flatMap((page) => page?.items ?? [])).then((list) => list.map(shape));
 }
@@ -154,7 +157,7 @@ export async function getNew(): Promise<Product[]> {
   const home = await getHome();
   const fresh = await onShow(home?.newIn ?? []);
   if (fresh.length) return fresh.map(shape);
-  return home ? (await getProducts()).slice(0, 5) : newIds.map((id) => samples.find((p) => p.id === id)!);
+  return home || !useSamples ? (await getProducts()).slice(0, 5) : newIds.map((id) => samples.find((p) => p.id === id)!);
 }
 
 export async function getCategory(category: string): Promise<Product[]> {
