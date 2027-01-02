@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { photo } from '@/lib/asset';
 import { api, newKey, query, useApi, useSlow } from '../api';
 import type { Category, List, Page, StockProduct, Variant } from '../types';
-import { Badge, Button, Check, Dialog, Field, Head, Pager, Select, Table, Thumb, useAction, useWords } from '../ui/kit';
+import { Badge, Button, Check, Dialog, Field, Head, Pager, Select, Switch, Table, Thumb, useAction, useWords } from '../ui/kit';
+import { uploadPhoto } from '../ui/PhotoField';
+import { ImportProducts } from '../ui/ImportProducts';
 import { Barcode } from '../ui/Barcode';
 import { Printable } from '../ui/Print';
 
@@ -15,33 +17,48 @@ export function Products() {
   const { lang, t, cash, num } = useWords();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
-  const [active, setActive] = useState('true');
+  const [show, setShow] = useState<keyof typeof shown>('sale');
+  const { busy, run } = useAction();
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<StockProduct | 'new'>();
+  const [importing, setImporting] = useState(false);
   const [labels, setLabels] = useState<StockProduct>();
   const { data: cats } = useApi<List<Category>>('/admin/catalog/categories');
-  const { data, loading, reload } = useApi<Page<StockProduct>>(`/admin/catalog/products${query({ q: useSlow(q), category, active, page })}`);
+  const { data, loading, reload } = useApi<Page<StockProduct>>(`/admin/catalog/products${query({ q: useSlow(q), category, ...shown[show], page })}`);
   const catName = (id: string) => { const c = cats?.items.find((x) => x._id === id); return c ? (lang === 'bn' ? c.bn.short : c.short) : id; };
   return (
     <>
-      <Head title={t('Products', 'পণ্য')}><Button kind="main" onClick={() => setEdit('new')}>{t('Add a product', 'নতুন পণ্য যোগ করুন')}</Button></Head>
+      <Head title={t('Products', 'পণ্য')}><Button onClick={() => setImporting(true)}>{t('From Excel', 'Excel থেকে তুলুন')}</Button><Button kind="main" onClick={() => setEdit('new')}>{t('Add a product', 'নতুন পণ্য যোগ করুন')}</Button></Head>
       <div className="filters-row">
         <Field className="grow" label={t('Search', 'খুঁজুন')} type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={t('Name or barcode', 'নাম বা বারকোড')} />
         <Select label={t('Category', 'ক্যাটাগরি')} value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}><option value="">{t('All', 'সব')}</option>{cats?.items.map((c) => <option key={c._id} value={c._id}>{lang === 'bn' ? c.bn.name : c.name}</option>)}</Select>
-        <Select label={t('Show', 'কোনগুলো')} value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}><option value="true">{t('On sale', 'বিক্রি হচ্ছে')}</option><option value="false">{t('Hidden', 'লুকানো')}</option><option value="">{t('All', 'সব')}</option></Select>
+        <Select label={t('Show', 'কোনগুলো')} value={show} onChange={(e) => { setShow(e.target.value as keyof typeof shown); setPage(1); }}><option value="sale">{t('On sale', 'বিক্রি হচ্ছে')}</option><option value="web">{t('On the website', 'ওয়েবসাইটে আছে')}</option><option value="shop">{t('Only in the shop', 'শুধু দোকানে')}</option><option value="off">{t('Not sold', 'বিক্রি বন্ধ')}</option><option value="all">{t('All', 'সব')}</option></Select>
       </div>
       <Table rows={data?.items} loading={loading} id={(p) => p._id} onOpen={setEdit} empty={t('No products found.', 'কোনো পণ্য পাওয়া যায়নি।')} columns={[
         { name: t('Product', 'পণ্য'), main: true, cell: (p) => <span className="with-photo"><Thumb src={p.photos[0]} tint={p.tint} /><span>{lang === 'bn' ? p.bn.name : p.name}<small>{catName(p.category)}</small></span></span> },
         { name: t('Price', 'দাম'), right: true, cell: (p) => cash(p.price) },
         { name: t('Bought for', 'কেনা দাম'), right: true, cell: (p) => (p.cost ? cash(p.cost) : <span className="red">{t('not set', 'দেওয়া নেই')}</span>) },
         { name: t('Stock', 'স্টক'), right: true, cell: (p) => { const n = p.variants.reduce((s, v) => s + v.stock, 0); return n ? num(n) : <Badge tone="red">{t('Sold out', 'শেষ')}</Badge>; } },
+        { name: t('Website', 'ওয়েবসাইট'), cell: (p) => <Website product={p} busy={busy} onChange={(online) => run(async () => { await api('PATCH', `/admin/catalog/products/${p._id}`, { online }); await reload(); }, online ? t('Now on the website', 'ওয়েবসাইটে চালু হয়েছে') : t('Taken off the website', 'ওয়েবসাইট থেকে সরানো হয়েছে'))} /> },
         { name: '', right: true, cell: (p) => <Button onClick={() => setLabels(p)}>{t('Labels', 'লেবেল')}</Button> },
       ]} />
       <Pager data={data} onPage={setPage} />
       {edit && <ProductForm product={edit === 'new' ? undefined : edit} categories={cats?.items ?? []} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); void reload(); }} />}
+      {importing && cats && <ImportProducts categories={cats.items} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void reload(); }} />}
       {labels && <Labels product={labels} onClose={() => setLabels(undefined)} />}
     </>
   );
+}
+
+/** Which products each choice of the list asks for. */
+const shown = { sale: { active: 'true' }, web: { online: 'true' }, shop: { active: 'true', online: 'false' }, off: { active: 'false' }, all: {} };
+
+/** On or off for the website alone. When something else keeps the piece off the website, it says what. */
+function Website({ product: p, busy, onChange }: { product: StockProduct; busy: boolean; onChange: (online: boolean) => void }) {
+  const { lang, t } = useWords();
+  const why = !p.active ? t('Not sold', 'বিক্রি বন্ধ') : !p.photos.length ? t('No photo', 'ছবি নেই') : '';
+  const on = !why && p.online !== false;
+  return <Switch on={on} disabled={busy || !!why} onClick={() => onChange(!on)} label={t(`${p.name} on the website`, `ওয়েবসাইটে ${lang === 'bn' ? p.bn.name : p.name}`)} text={why || (on ? t('On', 'চালু') : t('Off', 'বন্ধ'))} />;
 }
 
 const slugOf = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48).replace(/-$/, '');
@@ -61,9 +78,7 @@ function ProductForm({ product, categories, onClose, onSaved }: { product?: Stoc
     setLoading(true);
     await run(async () => {
       for (const file of [...(files ?? [])]) {
-        const form = new FormData();
-        form.set('photo', file);
-        const { url } = await api<{ url: string }>('POST', '/admin/uploads', form);
+        const url = await uploadPhoto(file);
         setPhotos((p) => [...p, url].slice(0, 10));
       }
     }, null);
@@ -72,11 +87,11 @@ function ProductForm({ product, categories, onClose, onSaved }: { product?: Stoc
   const save = (data: FormData) => {
     const text = (n: string) => String(data.get(n) ?? '').trim();
     if (!rows.length) return setError(t('Choose at least one size.', 'অন্তত একটা সাইজ বেছে নিন।'));
-    if (!photos.length) return setError(t('Add a photo.', 'একটা ছবি দিন।'));
+    if (!photos.length && data.has('active') && data.has('online')) return setError(t('Add a photo, or take the tick off "Show on the website".', 'একটা ছবি দিন, অথবা "ওয়েবসাইটে দেখাবে" টিকটা তুলে দিন।'));
     const body = {
       category: text('category'), name: text('name'), detail: text('detail'), fabric: text('fabric'), colour: text('colour'),
       bn: { name: text('bnName'), detail: text('bnDetail'), fabric: text('bnFabric'), colour: text('bnColour') },
-      price: Number(text('price')), ...(text('cost') && { cost: Number(text('cost')) }), photos, tint, active: data.has('active'),
+      price: Number(text('price')), ...(text('cost') && { cost: Number(text('cost')) }), photos, tint, active: data.has('active'), online: data.has('online'),
       variants: rows.map((r) => ({ size: r.size, ...(r.barcode && { barcode: r.barcode }), low: Number(r.low ?? 2) })),
     };
     return run(async () => {
@@ -126,7 +141,10 @@ function ProductForm({ product, categories, onClose, onSaved }: { product?: Stoc
         <div className="pair"><Field label={t('Fabric in Bangla', 'কাপড়ের ধরন, বাংলা')} name="bnFabric" defaultValue={product?.bn.fabric} placeholder="সুতি" /><Field label={t('Fabric in English', 'কাপড়ের ধরন, ইংরেজি')} name="fabric" defaultValue={product?.fabric} placeholder="Cotton" /></div>
         <div className="pair"><Field label={t('Colour in Bangla', 'রং, বাংলা')} name="bnColour" defaultValue={product?.bn.colour} /><Field label={t('Colour in English', 'রং, ইংরেজি')} name="colour" defaultValue={product?.colour} /></div>
         <div className="pair"><Field as="textarea" label={t('Description in Bangla', 'বর্ণনা, বাংলা')} name="bnDetail" defaultValue={product?.bn.detail} /><Field as="textarea" label={t('Description in English', 'বর্ণনা, ইংরেজি')} name="detail" defaultValue={product?.detail} /></div>
-        <Check label={t('On sale (website and shop)', 'বিক্রি হচ্ছে (ওয়েবসাইট ও দোকানে)')} name="active" defaultChecked={product?.active ?? true} />
+        <div className="stack" style={{ gap: 0 }}>
+          <Check label={t('On sale: off = not in the shop and not on the website', 'বিক্রি হচ্ছে (টিক তুললে দোকান ও ওয়েবসাইট দুটোতেই বন্ধ)')} name="active" defaultChecked={product?.active ?? true} />
+          <Check label={t('Show on the website: off = only sold in the shop', 'ওয়েবসাইটে দেখাবে (টিক তুললে শুধু দোকানে বিক্রি হবে)')} name="online" defaultChecked={product?.online ?? true} />
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
         <Button kind="main" type="submit" disabled={busy}>{busy ? t('Saving…', 'সেভ হচ্ছে…') : t('Save', 'সেভ করুন')}</Button>
       </form>

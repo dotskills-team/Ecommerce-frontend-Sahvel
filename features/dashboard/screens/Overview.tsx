@@ -4,19 +4,20 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, query, useApi } from '../api';
+import { menu } from '../nav';
 import type { List, Page, SalesReport } from '../types';
 import { Badge, Button, Head, Table, Tile, today, useWords } from '../ui/kit';
 import { SalesChart } from '../ui/Chart';
 import { useMe } from '../ui/Shell';
 
-type Note = { _id: string; at: string; type: 'new-order' | 'low-stock' | 'review'; ref: string; read: boolean; data: { name?: string; bn?: string; size?: string; left?: number; total?: number; rating?: number } };
+type Note = { _id: string; at: string; type: 'new-order' | 'low-stock' | 'review' | 'mail-failed'; ref: string; read: boolean; data: { name?: string; bn?: string; size?: string; left?: number; total?: number; rating?: number } };
 type Best = { _id: string; name: string; nameBn: string; qty: number; amount: number };
 
 export function Overview() {
   const { can } = useMe();
   const router = useRouter();
-  // a cashier has nothing to see here: straight to the till
-  useEffect(() => { if (!can('report.view')) router.replace('/dashboard/pos'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // who may not see the numbers goes to the first page they may use: for a cashier the till
+  useEffect(() => { if (!can('report.view')) router.replace(menu.flatMap((g) => g.items).find((i) => i.needs && can(i.needs))?.href ?? '/dashboard/pos'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return can('report.view') ? <Numbers /> : null;
 }
 
@@ -37,6 +38,7 @@ function Numbers() {
     const name = lang === 'bn' ? n.data.bn ?? n.data.name : n.data.name;
     if (n.type === 'new-order') return <Link href="/dashboard/orders">{t(`New order ${n.ref} from ${name}`, `নতুন অর্ডার ${n.ref}, ${name}`)}, {cash(n.data.total ?? 0)}</Link>;
     if (n.type === 'low-stock') return <Link href="/dashboard/stock">{t(`${name}, size ${n.data.size}: ${n.data.left} left`, `${name}, সাইজ ${n.data.size}: আছে ${num(n.data.left ?? 0)}টি`)}</Link>;
+    if (n.type === 'mail-failed') return <Link href="/dashboard/settings">{t(`A mail was not sent: ${n.ref}`, `ইমেইল যায়নি: ${n.ref}`)}</Link>;
     return <Link href="/dashboard/reviews">{t(`New review, ${n.data.rating} of 5, from ${name}`, `নতুন রিভিউ, ৫-এ ${num(n.data.rating ?? 0)}, ${name}`)}</Link>;
   };
   return (

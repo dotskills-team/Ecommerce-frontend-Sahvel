@@ -5,6 +5,8 @@ import { photo } from '@/lib/asset';
 import { count } from '@/lib/money';
 import { orderError, sendOrder, type PlacedOrder } from '@/lib/orders';
 import { useLang } from './Lang';
+import { PointsNow } from './PointsInfo';
+import { WriteReview } from './Reviews';
 
 const steps = [
   { id: 'new', en: 'We have your order', bn: 'অর্ডার পেয়েছি' }, { id: 'confirmed', en: 'Confirmed', bn: 'নিশ্চিত হয়েছে' },
@@ -21,6 +23,9 @@ export function OrderStatus({ order: o }: { order: PlacedOrder }) {
       {o.courier?.name && <p>{t('Courier', 'কুরিয়ার')}: {o.courier.name} {o.courier.tracking}</p>}
       <ul className="lines">{o.lines.map((l) => <li key={l.product + l.size}>{l.photo && <img src={photo(l.photo)} alt="" />}<div><strong>{lang === 'bn' ? l.nameBn : l.name}</strong><span>{t('Size', 'সাইজ')} {l.size} × {count(l.qty, lang)}</span></div><b>{cash(l.unit * l.qty)}</b></li>)}</ul>
       <p className="total"><span>{t('Total with delivery', 'ডেলিভারিসহ মোট')}</span><b>{cash(o.total)}</b></p>
+      {o.pay !== undefined && o.pay < o.total && <p className="total"><span>{t('Paid with points', 'পয়েন্ট দিয়ে দেওয়া')}</span><b>−{cash(o.total - o.pay)}</b></p>}
+      {o.pay !== undefined && o.pay < o.total && <p className="total"><span>{t('To pay on delivery', 'কাপড় পেয়ে দেবেন')}</span><b>{cash(o.pay)}</b></p>}
+      {o.points && <PointsNow points={o.points} />}
     </div>
   );
 }
@@ -46,7 +51,7 @@ export function TrackOrder() {
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="solid wide" disabled={busy}>{t('See my order', 'অর্ডার দেখুন')}</button>
       </form>
-      {order && <OrderStatus order={order} />}
+      {order && <div><OrderStatus order={order} />{order.status === 'delivered' && [...new Map(order.lines.map((l) => [l.product, l])).values()].map((l) => <WriteReview key={order.no + l.product} no={order.no} phone={phone} product={l.product} name={lang === 'bn' ? l.nameBn : l.name} />)}</div>}
     </div>
   );
 }

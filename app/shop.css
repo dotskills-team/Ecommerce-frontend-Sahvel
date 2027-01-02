@@ -35,8 +35,15 @@
 }
 
 /* categories: a wall of wide and narrow tiles */
-.wall { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: clamp(15rem, 23vw, 30rem); gap: clamp(.5rem, .9vw, 1rem); }
-.wall .broad { grid-column: span 2; }
+.own-banners { display: grid; gap: clamp(.625rem, 1.2vw, 1.25rem); }
+.own-banner { position: relative; display: block; overflow: hidden; background: var(--tile); }
+.own-banner img { display: block; width: 100%; min-height: 12rem; max-height: 40rem; object-fit: cover; transition: scale .7s cubic-bezier(.2, .8, .2, 1); }
+a.own-banner:hover img { scale: 1.02; }
+.own-words { position: absolute; left: 0; bottom: 0; padding: .625rem 1.25rem; background: var(--ink); color: #fff; font-size: clamp(1.5rem, 3.4vw, 3.25rem); font-weight: 700; font-stretch: 62%; line-height: 1.05; }
+/* flex, not a grid: with any number of categories the last row fills up */
+.wall { display: flex; flex-wrap: wrap; gap: clamp(.5rem, .9vw, 1rem); }
+.wall li { flex: 1 1 17%; height: clamp(15rem, 23vw, 30rem); }
+.wall .broad { flex: 2 1 36%; }
 .wall a { position: relative; display: flex; flex-direction: column; height: 100%; padding: clamp(.875rem, 1.5vw, 1.625rem); overflow: hidden; }
 .wall-name { position: relative; font-size: clamp(1.625rem, 2.5vw, 3rem); font-weight: 700; font-stretch: 62%; line-height: .92; letter-spacing: -.015em; }
 .wall .broad .wall-name { font-size: clamp(2.25rem, 4vw, 5rem); max-width: 4.6em; }
@@ -119,6 +126,23 @@ footer { margin-top: clamp(4rem, 8vw, 7.5rem); }
 .buy { position: sticky; top: 6rem; display: grid; gap: .875rem; max-width: 28.75rem; }
 .buy h1 { font-size: clamp(2.75rem, 4.8vw, 4.75rem); }
 .buy .price { font-size: 1.625rem; }
+.rules { display: grid; gap: 2.5rem; max-width: 46rem; margin: 2.5rem var(--gutter) 0; font-size: 1.125rem; }
+.rules h2 { font-size: 1.75rem; font-weight: 700; font-stretch: 75%; margin-bottom: .5rem; }
+.rules p { white-space: pre-line; }
+.rules a { text-decoration: underline; }
+.stars { color: var(--red); letter-spacing: .1em; white-space: nowrap; }
+.stars i { color: var(--line); font-style: normal; }
+.reviews { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+.reviews li { border-top: 2px solid var(--ink); padding-top: .875rem; }
+.reviews p { margin: .5rem 0; white-space: pre-line; overflow-wrap: anywhere; }
+.reviews small { color: var(--soft); }
+.rate { display: grid; gap: .75rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.rate-stars { display: flex; border: 0; margin: 0; padding: 0; }
+.rate-stars label { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.75rem; line-height: 1; color: var(--line); cursor: pointer; }
+.rate-stars label.on { color: var(--red); }
+.rate-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rate-stars label:has(:focus-visible) { outline: 2px solid var(--ink); }
+.rate textarea { width: 100%; min-height: 5rem; padding: .625rem .75rem; border: 1px solid #a9a7b3; background: #fff; font: inherit; }
 .crumbs { color: var(--soft); font-size: .875rem; }
 .crumbs a { display: inline-block; padding-right: .25rem; line-height: 2.75rem; }
 .crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
@@ -154,7 +178,8 @@ footer { margin-top: clamp(4rem, 8vw, 7.5rem); }
 }
 /* phones */
 @media (max-width: 680px) {
-  .wall { grid-template-columns: 1fr 1fr; grid-auto-rows: 54vw; grid-auto-flow: dense; }
+  .wall li { flex-basis: 40%; height: 54vw; }
+  .wall .broad { flex-basis: 100%; }
   .wall-name { font-size: clamp(1.375rem, 6.6vw, 2.5rem); }
   .wall .broad .wall-name { font-size: clamp(2.25rem, 11vw, 4rem); }
   .wall-note { font-size: .8125rem; }
@@ -199,6 +224,7 @@ footer { margin-top: clamp(4rem, 8vw, 7.5rem); }
 .checkout-sum .sum { font-size: 1.25rem; font-weight: 700; border-top: 1px solid var(--line); padding-top: .75rem; }
 .checkout-sum .solid, .track .solid { min-height: 3.5rem; }
 .pay-note { color: var(--soft); }
+.points-note { border-left: 3px solid var(--red); padding-left: .75rem; }
 .problem { padding: .75rem 1rem; background: #f9e9eb; color: var(--red); font-weight: 600; }
 .checkout-done { display: grid; gap: 1rem; max-width: 40rem; padding-top: 2rem; }
 .track { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2rem; align-items: start; padding-top: 2rem; max-width: 70rem; }

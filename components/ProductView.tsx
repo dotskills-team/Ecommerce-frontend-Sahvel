@@ -45,7 +45,7 @@ export function ProductView({ product, children }: { product: Product; children:
           <AddButton disabled={soldOut} items={Array.from({ length: qty }, () => ({ productId: p.id, size }))} done={t('Added to bag', 'ব্যাগে রাখা হয়েছে')}>{soldOut ? t('Sold out', 'স্টকে নেই') : t('Add to bag', 'ব্যাগে রাখুন')}</AddButton>
         </div>
         <dl>
-          <div><dt>{t('Fabric', 'কাপড়')}</dt><dd>{p.fabric}</dd></div>
+          {p.fabric && <div><dt>{t('Fabric', 'কাপড়')}</dt><dd>{p.fabric}</dd></div>}
           <div><dt>{t('Sizes', 'সাইজ')}</dt><dd>{p.sizes.join(', ')}</dd></div>
         </dl>
       </div>

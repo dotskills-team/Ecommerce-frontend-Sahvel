@@ -1,10 +1,8 @@
-import type { CategoryId } from './categories';
-
 export type Lang = 'en' | 'bn';
 
 export type Product = {
   id: string;
-  category: CategoryId;
+  category: string;
   name: string;
   detail: string;
   fabric: string;
@@ -17,6 +15,8 @@ export type Product = {
   available?: string[];
   /** names in public/photos, main photo first */
   photos: string[];
+  /** what buyers gave it, 1 to 5 */
+  rating?: { average: number; count: number };
   /** light background colour that suits the piece */
   tint: string;
   /** the same texts in Bangla */

@@ -9,6 +9,28 @@ export const status: Record<string, Words> = {
 export const method: Record<string, Words> = {
   cash: w('Cash', 'নগদ টাকা'), bkash: w('bKash', 'বিকাশ'), nagad: w('Nagad', 'নগদ অ্যাপ'), card: w('Card', 'কার্ড'), bank: w('Bank', 'ব্যাংক'), points: w('Points', 'পয়েন্ট'), exchange: w('Exchange', 'বদল'),
 };
+export const mailKind: Record<string, Words> = {
+  received: w('Order received', 'অর্ডার পেয়েছি'), shipped: w('Order sent, with tracking number', 'অর্ডার পাঠানো হয়েছে, ট্র্যাকিং নম্বরসহ'), delivered: w('Order delivered, with points', 'অর্ডার পৌঁছেছে, পয়েন্টসহ'), cancelled: w('Order cancelled', 'অর্ডার বাতিল হয়েছে'), returned: w('Return taken', 'কাপড় ফেরত নেওয়া হয়েছে'),
+  'new-order': w('New order on the website', 'ওয়েবসাইটে নতুন অর্ডার'), refused: w('Customer did not take the parcel', 'ক্রেতা কাপড় নেয়নি'), daily: w("The day's numbers", 'প্রতিদিনের হিসাব'),
+};
+export const mailError: Record<string, Words> = {
+  ADDRESS: w('The address does not exist', 'এই ঠিকানা ঠিক নয়'), LOGIN: w('Gmail refused the App Password', 'Gmail App Password নেয়নি'), GMAIL: w('Gmail did not take it', 'Gmail মেইলটা নেয়নি'), CONNECTION: w('No connection', 'ইন্টারনেট সংযোগ নেই'),
+};
+export const pointKind: Record<string, Words> = {
+  earn: w('From a purchase', 'কেনা থেকে'), bonus: w('Monthly bonus', 'মাসের বোনাস'), spend: w('Used', 'খরচ'), back: w('Given back', 'ফেরত পেয়েছে'), lost: w('Taken off for a return', 'কাপড় ফেরতে বাদ'), 'bonus-lost': w('Bonus taken off', 'বোনাস বাদ'),
+};
+export const source: Record<string, Words> = { facebook: w('Facebook', 'ফেসবুক'), whatsapp: w('WhatsApp', 'WhatsApp'), phone: w('Phone call', 'ফোন'), other: w('Other', 'অন্য') };
+/** What the owner can switch on for one person; the same list as GRANTABLE in the backend. */
+export const rights: Record<string, Words> = {
+  'pos.sell': w('Sell in the POS', 'POS-এ বিক্রি'), 'pos.return': w('Take returns in the shop', 'দোকানে ফেরত নেওয়া'), 'pos.discount.unlimited': w('Any discount in the POS', 'POS-এ যত খুশি ছাড়'), 'due.give': w('Sell on credit', 'বাকিতে বিক্রি'),
+  'customer.view': w('See customers, collect credit', 'কাস্টমার দেখা, বাকি তোলা'), 'customer.manage': w('Change and block customers', 'কাস্টমার বদলানো ও ব্লক'),
+  'order.manage': w('Online orders and couriers', 'অনলাইন অর্ডার ও কুরিয়ার'), 'catalog.manage': w('Products and categories', 'পণ্য ও ক্যাটাগরি'), 'stock.manage': w('Stock', 'স্টক'), 'purchase.manage': w('Buying and suppliers', 'মাল কেনা ও সাপ্লায়ার'),
+  'offer.manage': w('Offers and coupons', 'অফার ও কুপন'), 'review.manage': w('Reviews', 'রিভিউ'), 'expense.manage': w('Expenses', 'খরচ'), 'report.view': w('Reports', 'রিপোর্ট'), 'report.profit': w('See the profit', 'লাভের হিসাব দেখা'),
+};
+export const roleRights: Record<string, string[]> = {
+  cashier: ['pos.sell', 'pos.return', 'customer.view'],
+  manager: Object.keys(rights).filter((r) => r !== 'report.profit'),
+};
 export const moneyMethods = ['cash', 'bkash', 'nagad', 'card', 'bank'];
 export const role: Record<string, Words> = { owner: w('Owner', 'মালিক'), manager: w('Manager', 'ম্যানেজার'), cashier: w('Cashier', 'ক্যাশিয়ার') };
 export const channel: Record<string, Words> = { web: w('Website', 'ওয়েবসাইট'), pos: w('Shop', 'দোকান') };
@@ -36,6 +58,9 @@ const errors: Record<string, Words> = {
   DISCOUNT: w('The discount is larger than the bill.', 'ছাড় বিলের চেয়ে বেশি।'),
   NEEDS_CUSTOMER: w("Add the customer's phone number first.", 'আগে কাস্টমারের ফোন নম্বর দিন।'),
   POINTS: w('Not enough points.', 'এত পয়েন্ট নেই।'),
+  POINTS_OFF: w('Points are switched off in Settings.', 'সেটিংসে পয়েন্ট বন্ধ আছে।'),
+  TOO_MANY_POINTS: w('Points can only pay for the clothes, not for the delivery.', 'পয়েন্ট দিয়ে শুধু কাপড়ের দাম দেওয়া যায়, ডেলিভারির নয়।'),
+  POINTS_OWNER: w('This order is paid with the points of this number, so the number cannot change. Cancel it and write a new order.', 'এই অর্ডারে এই নম্বরের পয়েন্ট খরচ হয়েছে, তাই নম্বর বদলানো যাবে না। অর্ডারটা বাতিল করে নতুন করে লিখুন।'),
   COUPON: w('This coupon cannot be used.', 'এই কুপন চলবে না।'),
   COUPON_MIN: w('The bill is too small for this coupon.', 'এই কুপনের জন্য বিল কম।'),
   NOT_FOR_SALE: w('A piece in the bill is not for sale any more.', 'বিলের একটা কাপড় আর বিক্রি হচ্ছে না।'),
@@ -54,7 +79,12 @@ const errors: Record<string, Words> = {
   NOT_RETURNABLE: w('More pieces than were bought.', 'যত কেনা হয়েছে তার চেয়ে বেশি।'),
   NOT_SETTLED: w('First record the money of this delivery.', 'আগে এই ডেলিভারির টাকা জমা দেখান।'),
   NOT_AN_IMAGE: w('This file is not a usable photo.', 'এই ফাইলটা ছবি নয়।'),
+  PHOTO_CLOUD: w('The photo could not be stored. Check the internet and try again.', 'ছবিটা সেভ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।'),
   UPLOAD: w('The photo is too large (10 MB at most).', 'ছবিটা বেশি বড় (সর্বোচ্চ ১০ MB)।'),
+  NO_AREA: w('Choose the delivery area again.', 'ডেলিভারির এলাকা আবার বেছে নিন।'),
+  CHECKOUT_CLOSED: w('First add a delivery area in Settings.', 'আগে সেটিংসে ডেলিভারির এলাকা দিন।'),
+  PERIOD: w('The last day is before the first day.', 'শেষ দিন শুরুর দিনের আগে হয়ে গেছে।'),
+  PERCENT: w('A percent coupon can be at most 90%.', 'শতকরা কুপন সর্বোচ্চ ৯০% হতে পারে।'),
   NOT_FOUND: w('Not found.', 'পাওয়া যায়নি।'),
   VALIDATION: w('Check these fields:', 'এই ঘরগুলো ঠিক করুন:'),
 };
@@ -64,6 +94,7 @@ export function errorText(error: { code?: string; details?: any }, lang: 'en' | 
   if (code === 'OUT_OF_STOCK' && details) return lang === 'bn' ? `স্টক কম: ${details.productId}, সাইজ ${details.size}, আছে ${details.left}` : `Not enough stock: ${details.productId}, size ${details.size}, ${details.left} left`;
   if (code === 'NOT_BOUGHT_HERE' && details) return lang === 'bn' ? `এই সাপ্লায়ারকে ফেরত দেওয়া যাবে সর্বোচ্চ ${details.left}টি: ${details.productId}, সাইজ ${details.size}` : `At most ${details.left} can go back to this supplier: ${details.productId}, size ${details.size}`;
   if (code === 'RETURN_PRICE' && details) return lang === 'bn' ? `ফেরতের দাম কেনা দামের বেশি হতে পারে না: ${details.productId}, সর্বোচ্চ ৳${details.price}` : `The return price cannot be higher than the buying price: ${details.productId}, at most ৳${details.price}`;
+  if (code === 'IMPORT_CATEGORY' && Array.isArray(details)) return `${lang === 'bn' ? 'এই ক্যাটাগরি নেই' : 'These categories do not exist'}: ${[...new Set(details.map((d) => d.category))].join(', ')}`;
   if (code === 'COURIER_REFUSED') return `${lang === 'bn' ? 'কুরিয়ার নেয়নি' : 'The courier refused'}: ${details?.reason ?? ''}`;
   if (code === 'DISCOUNT_LIMIT' && details) return lang === 'bn' ? `আপনি সর্বোচ্চ ৳${details.allowed} ছাড় দিতে পারেন।` : `You can give at most ৳${details.allowed} discount.`;
   const text = errors[code]?.[lang] ?? (lang === 'bn' ? 'কাজটা হয়নি। আবার চেষ্টা করুন।' : 'That did not work. Try again.');

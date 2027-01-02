@@ -1,27 +1,28 @@
 'use client';
 
 import { useState } from 'react';
-import { api, newKey, query, useApi } from '../api';
+import { api, download, newKey, query, useApi } from '../api';
 import type { Page } from '../types';
 import { expense, method, moneyMethods } from '../words';
-import { Badge, Button, Dialog, Field, Form, Head, Pager, Select, Table, today, useAction, useWords } from '../ui/kit';
+import { anyDay, Badge, Button, Dates, Dialog, Field, Form, Head, inOrder, Pager, Select, Table, today, useAction, useWords } from '../ui/kit';
 import { CashNote } from '../ui/CashNote';
 
 type Expense = { _id: string; type: string; amount: number; method: string; day: string; note: string; staffName: string; voidedAt?: string };
 export function Expenses() {
   const { t, w, cash, date } = useWords();
   const [type, setType] = useState('');
+  const [days, setDays] = useState(anyDay);
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState('');
   const [by, setBy] = useState('cash');
   const [wrong, setWrong] = useState<Expense>();
   const { busy, error, run } = useAction();
-  const { data, loading, reload } = useApi<Page<Expense>>(`/admin/expenses${query({ type, page })}`);
+  const { data, loading, reload } = useApi<Page<Expense>>(`/admin/expenses${query({ type, ...inOrder(days), page })}`);
   const kinds = Object.keys(expense).map((k) => <option key={k} value={k}>{w(expense[k])}</option>);
   return (
     <>
-      <Head title={t('Expenses', 'খরচ')}><Button kind="main" onClick={() => { setBy('cash'); setAdding(newKey()); }}>{t('Add an expense', 'খরচ লিখুন')}</Button></Head>
-      <div className="filters-row"><Select label={t('Kind', 'ধরন')} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}><option value="">{t('All', 'সব')}</option>{kinds}</Select></div>
+      <Head title={t('Expenses', 'খরচ')}><a className="btn" href={download(`/admin/expenses/export.csv${query({ type, ...inOrder(days) })}`)}>{t('Excel file', 'Excel ফাইল')}</a><Button kind="main" onClick={() => { setBy('cash'); setAdding(newKey()); }}>{t('Add an expense', 'খরচ লিখুন')}</Button></Head>
+      <div className="filters-row"><Select label={t('Kind', 'ধরন')} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}><option value="">{t('All', 'সব')}</option>{kinds}</Select><Dates value={days} onChange={(d) => { setDays(d); setPage(1); }} /></div>
       <Table rows={data?.items} loading={loading} id={(e) => e._id} empty={t('No expenses yet.', 'এখনো কোনো খরচ লেখা হয়নি।')} columns={[
         { name: t('Kind', 'ধরন'), main: true, cell: (e) => <span>{w(expense[e.type])} {e.voidedAt && <Badge tone="line">{t('Crossed out', 'বাতিল')}</Badge>}<small>{e.note}</small></span> },
         { name: t('Day', 'দিন'), cell: (e) => date(e.day) }, { name: t('Paid by', 'কীভাবে'), cell: (e) => <span>{w(method[e.method])}<small>{e.staffName}</small></span> },

@@ -95,9 +95,32 @@ export function Select({ label, children, className = '', ...rest }: React.Compo
 export function Check({ label, ...rest }: React.ComponentProps<'input'> & { label: string }) {
   return <label className="check"><input type="checkbox" {...rest} /><span>{label}</span></label>;
 }
+/** Saves at once when it is pressed; for a tick in a form use Check. */
+export function Switch({ on, label, text, ...rest }: Omit<React.ComponentProps<'button'>, 'children'> & { on: boolean; label: string; text: string }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" {...rest}><i aria-hidden /><span>{text}</span></button>;
+}
 export function Tabs<K extends string>({ value, onChange, items }: { value: K; onChange: (k: K) => void; items: [K, string][] }) {
   return <div className="tabbar">{items.map(([k, name]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)}>{name}</button>)}</div>;
 }
+export type Range = { from: string; to: string };
+/** From day, to day. Empty = no limit. */
+export function Dates({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
+  const { t } = useLang();
+  const quick: [string, string, string][] = [[t('Today', 'আজ'), today(), today()], [t('7 days', '৭ দিন'), today(6), today()], [t('30 days', '৩০ দিন'), today(29), today()]];
+  return (
+    <>
+      <Field label={t('From day', 'কোন দিন থেকে')} type="date" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} />
+      <Field label={t('To day', 'কোন দিন পর্যন্ত')} type="date" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} />
+      <div className="chips">
+        {quick.map(([name, from, to]) => <button type="button" key={name} className="chip" aria-pressed={value.from === from && value.to === to} onClick={() => onChange({ from, to })}>{name}</button>)}
+        {(value.from || value.to) && <button type="button" className="chip" onClick={() => onChange(anyDay)}>{t('All days', 'সব দিন')}</button>}
+      </div>
+    </>
+  );
+}
+export const anyDay: Range = { from: '', to: '' };
+/** Typed the wrong way round: both are swapped, so the list is never an error. */
+export const inOrder = ({ from, to }: Range): Range => (from && to && from > to ? { from: to, to: from } : { from, to });
 export const Badge = ({ tone = '', children }: { tone?: '' | 'red' | 'dark' | 'line'; children: React.ReactNode }) => <span className={`badge ${tone && `is-${tone}`}`}>{children}</span>;
 
 export function Dialog({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: React.ReactNode }) {

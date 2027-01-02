@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { photo } from '@/lib/asset';
-import { categories } from '@/lib/categories';
 import { count as number } from '@/lib/money';
 import { site } from '@/lib/site';
+import { useCategories } from './Categories';
 import { useCart } from './CartProvider';
 import { LangButton, useLang } from './Lang';
 import { Logo } from './Logo';
@@ -15,6 +15,7 @@ import { Modal } from './Modal';
 export function Header() {
   const { count, lines, total, setQty } = useCart();
   const path = usePathname();
+  const categories = useCategories();
   const { lang, t, of, cash } = useLang();
   const [open, setOpen] = useState<'bag' | 'menu' | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -36,10 +37,14 @@ export function Header() {
         <Link className="brand" href="/" aria-label={t(`${site.name}, home`, `${site.name}, হোম`)}><Logo /></Link>
         <nav className="nav" aria-label={t('Main', 'প্রধান মেনু')}>
           <Link href="/shop" aria-current={path === '/shop' ? 'page' : undefined}>{t('Shop all', 'সব কাপড়')}</Link>
-          {categories.map((c) => <Link key={c.id} href={`/shop/${c.id}`} style={{ '--tint': c.tint } as React.CSSProperties} aria-current={path === `/shop/${c.id}` ? 'page' : undefined}>{t(c.short, c.bn.short)}</Link>)}
+          {categories.slice(0, 7).map((c) => <Link key={c.id} href={`/shop/${c.id}`} style={{ '--tint': c.tint } as React.CSSProperties} aria-current={path === `/shop/${c.id}` ? 'page' : undefined}>{t(c.short, c.bn.short)}</Link>)}
           <a href="#shop">{t('Our shop', 'আমাদের দোকান')}</a>
         </nav>
         <div className="actions">
+          <Link className="track-button" href="/track" aria-current={path === '/track' ? 'page' : undefined} aria-label={t('Where is my order?', 'আমার অর্ডার কোথায়?')} title={t('Where is my order?', 'আমার অর্ডার কোথায়?')}>
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M2 6h12v11H2zM14 10h4.500L22 13.500V17h-8zM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.500 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4" /></svg>
+            <span>{t('My order', 'আমার অর্ডার')}</span>
+          </Link>
           <LangButton />
           <button className="bag-button" onClick={() => setOpen('bag')} aria-label={t(`Bag, ${count} items`, `ব্যাগ, ${number(count, lang)}টি`)}>
             <svg viewBox="0 0 24 24" aria-hidden><path d="M4.500 8h15l1 13h-17zM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500" /></svg>

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { api, newKey, query, useApi, useSlow } from '../api';
-import type { Customer, Order, Page, Payment } from '../types';
-import { method, moneyMethods } from '../words';
+import { api, download, newKey, query, useApi, useSlow } from '../api';
+import type { Customer, Order, Page, Payment, PointMove, PointsNow } from '../types';
+import { method, moneyMethods, pointKind } from '../words';
+import { PointsLine, TellPoints } from '../ui/Points';
 import { PaidBy } from '../ui/PaidBy';
 import { Badge, Button, Check, Dialog, Field, Form, Head, Pager, Select, Table, Tabs, Tile, useAction, useWords } from '../ui/kit';
 import { useMe } from '../ui/Shell';
@@ -16,10 +17,12 @@ export function Customers() {
   const [open, setOpen] = useState<string>();
   const [adding, setAdding] = useState(false);
   const { busy, error, run } = useAction();
-  const { data, loading, reload } = useApi<Page<Customer>>(`/admin/customers${query({ q: useSlow(q), due: tab === 'due', blocked: tab === 'blocked', page })}`);
+  const { can } = useMe();
+  const filter = { q: useSlow(q), due: tab === 'due', blocked: tab === 'blocked' };
+  const { data, loading, reload } = useApi<Page<Customer>>(`/admin/customers${query({ ...filter, page })}`);
   return (
     <>
-      <Head title={t('Customers', 'কাস্টমার')}><Button kind="main" onClick={() => setAdding(true)}>{t('Add a customer', 'কাস্টমার যোগ করুন')}</Button></Head>
+      <Head title={t('Customers', 'কাস্টমার')}>{can('customer.manage') && <a className="btn" href={download(`/admin/customers/export.csv${query(filter)}`)}>{t('Excel file', 'Excel ফাইল')}</a>}<Button kind="main" onClick={() => setAdding(true)}>{t('Add a customer', 'কাস্টমার যোগ করুন')}</Button></Head>
       <Tabs value={tab} onChange={(v) => { setTab(v); setPage(1); }} items={[['all', t('All', 'সব')], ['due', t('Who owes money', 'বাকি খাতা')], ['blocked', t('Blocked', 'ব্লক করা')]]} />
       <div className="filters-row"><Field className="grow" label={t('Phone or name', 'ফোন বা নাম')} type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></div>
       <Table rows={data?.items} loading={loading} id={(c) => c._id} onOpen={(c) => setOpen(c._id)} empty={tab === 'due' ? t('Nobody owes money.', 'কারও কাছে বাকি নেই।') : t('No customers here.', 'এখানে কেউ নেই।')} columns={[
@@ -41,13 +44,14 @@ function CustomerDialog({ id, onClose, onChange }: { id: string; onClose: () => 
   const { can } = useMe();
   const { busy, error, run } = useAction();
   const [key, setKey] = useState(newKey);
-  const { data: c, reload } = useApi<Customer & { history: { orders: Order[]; payments: Payment[] } }>(`/admin/customers/${id}`);
+  const { data: c, reload } = useApi<Customer & { loyalty: PointsNow; history: { orders: Order[]; payments: Payment[]; points: PointMove[] } }>(`/admin/customers/${id}`);
   if (!c) return <Dialog title={t('Customer', 'কাস্টমার')} onClose={onClose}><p>{t('Loading…', 'আসছে…')}</p></Dialog>;
   const save = (work: () => Promise<unknown>) => run(async () => { await work(); await reload(); onChange(); });
   return (
     <Dialog title={c.name || c.phone} onClose={onClose} wide>
       <p><a href={`tel:${c.phone}`} style={{ textDecoration: 'underline' }}>{c.phone}</a></p>
       <div className="tiles"><Tile name={t('Owes', 'বাকি')} value={cash(c.due)} alert={c.due > 0} /><Tile name={t('Spent', 'মোট কেনা')} value={cash(c.spent)} /><Tile name={t('Points', 'পয়েন্ট')} value={num(c.points)} /></div>
+      {c.loyalty.on && <div className="row" style={{ alignItems: 'center' }}><PointsLine points={c.loyalty} />{c.loyalty.tell && <TellPoints phone={c.phone} name={c.name} {...c.loyalty} />}</div>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="halves">
         <div className="stack">
@@ -63,6 +67,8 @@ function CustomerDialog({ id, onClose, onChange }: { id: string; onClose: () => 
           {!c.history.orders.length && <p className="muted">{t('Nothing yet.', 'এখনো কিছু কেনেনি।')}</p>}
           <h2>{t('Money', 'টাকা দেওয়া-নেওয়া')}</h2>
           {c.history.payments.map((p) => <p key={p._id} className="row" style={{ justifyContent: 'space-between' }}><span>{w(method[p.method])} <span className="muted">{[p.ref, p.txn].filter(Boolean).join(', ')}, {time(p.at)}</span></span><b className={p.amount < 0 ? 'red' : ''}>{cash(p.amount)}</b></p>)}
+          {c.history.points.length > 0 && <h2>{t('Points', 'পয়েন্ট')}</h2>}
+          {c.history.points.map((p) => <p key={p._id} className="row" style={{ justifyContent: 'space-between' }}><span>{w(pointKind[p.kind])} <span className="muted">{p.ref}, {time(p.at)}</span></span><span><b className={p.points < 0 ? 'red' : ''}>{p.points > 0 ? '+' : '−'}{num(Math.abs(p.points))}</b> <span className="muted">= {num(p.balance)}</span></span></p>)}
         </div>
       </div>
     </Dialog>

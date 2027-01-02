@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, newKey, query, useApi, useSlow } from '../api';
-import type { Customer, List, Order, Page, PosProduct, Settings, Shift } from '../types';
+import type { Customer, List, Order, Page, PointsNow, PosProduct, Settings, Shift, ShopCategory } from '../types';
 import { method, moneyMethods } from '../words';
-import { categories } from '@/lib/categories';
 import { Badge, Button, Dialog, Field, Form, Select, Tabs, Thumb, Total, useAction, useToast, useWords } from '../ui/kit';
 import { Receipt } from '../ui/Receipt';
 import { type Exchange, ReturnDialog } from '../ui/ReturnDialog';
+import { PointsLine, TellPoints } from '../ui/Points';
 import { useMe } from '../ui/Shell';
 
 type Line = { product: PosProduct; size: string; qty: number };
@@ -41,12 +41,14 @@ function Till({ shift, onShift }: { shift: Shift; onShift: () => void }) {
   const toast = useToast();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
+  const categories = useApi<{ items: ShopCategory[] }>('/admin/pos/categories').data?.items ?? [];
   const [lines, setLines] = useState<Line[]>([]);
   const [asking, setAsking] = useState<PosProduct>();
   const [open, setOpen] = useState<Open>(null);
   const [billOpen, setBillOpen] = useState(false);
   const [sold, setSold] = useState<Order>();
   const [exchange, setExchange] = useState<Exchange>();
+  const { data: settings } = useApi<Settings>('/admin/settings');
   const search = useRef<HTMLInputElement>(null);
   const slow = useSlow(q);
   const { data, error, reload } = useApi<{ items: PosProduct[] }>(`/admin/pos/products${query({ q: slow, category, limit: 100 })}`);
@@ -161,6 +163,7 @@ function Till({ shift, onShift }: { shift: Shift; onShift: () => void }) {
         <Dialog title={t('Sold', 'বিক্রি হয়েছে')} onClose={() => setSold(undefined)}>
           {sold.change > 0 && <p>{t('Give change', 'ফেরত দিন')}<br /><span className="big-total red">{cash(sold.change)}</span></p>}
           <Receipt order={sold} />
+          {sold.pointsNote && sold.contact?.phone && settings && <TellPoints phone={sold.contact.phone} name={sold.contact.name} value={settings.points.value} {...sold.pointsNote} />}
           <Button onClick={() => setSold(undefined)}>{t('Next customer', 'পরের কাস্টমার')}</Button>
         </Dialog>
       )}
@@ -181,6 +184,7 @@ function Pay({ lines, subtotal, exchange, onClose, onDone }: { lines: Line[]; su
   const slowPhone = useSlow(phone);
   const { data: found } = useApi<Page<Customer>>(slowPhone.length >= 11 ? `/admin/customers${query({ q: slowPhone, limit: 1 })}` : null);
   const customer = slowPhone === phone ? found?.items[0] : undefined;
+  const { data: points } = useApi<PointsNow>(customer && settings?.points.on ? `/admin/pos/points${query({ phone: customer.phone })}` : null);
 
   const off = Math.min(Number(discount) || 0, subtotal);
   const total = subtotal - off;
@@ -192,7 +196,8 @@ function Pay({ lines, subtotal, exchange, onClose, onDone }: { lines: Line[]; su
   const given = amounts.reduce((a, b) => a + b, 0);
   const left = need - given;
   const limit = can('pos.discount.unlimited') ? subtotal : Math.floor((subtotal * (settings?.pos.cashierDiscount ?? 0)) / 100);
-  const methods = [...moneyMethods, ...(settings?.points.earnPer && customer?.points ? ['points'] : [])];
+  const methods = [...moneyMethods, ...(settings?.points.on && (customer?.points ?? 0) > 0 ? ['points'] : [])];
+  const willEarn = settings?.points.on && settings.points.earnPer > 0 ? Math.floor((total - pays.reduce((s, p, i) => s + (p.method === 'points' ? amounts[i] : 0), 0)) / settings.points.earnPer) : 0;
   const change = (i: number, part: Partial<(typeof pays)[number]>) => setPays(pays.map((p, k) => (k === i ? { ...p, ...part } : p)));
   const notes = useMemo(() => [...new Set([need, Math.ceil(need / 100) * 100, Math.ceil(need / 500) * 500, Math.ceil(need / 1000) * 1000])].filter((n) => n > 0), [need]);
 
@@ -232,7 +237,9 @@ function Pay({ lines, subtotal, exchange, onClose, onDone }: { lines: Line[]; su
         <Field label={t('Customer phone (optional)', 'কাস্টমারের ফোন (না দিলেও চলবে)')} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" />
         {phone.length >= 11 && !customer && <Field label={t('Name', 'নাম')} value={name} onChange={(e) => setName(e.target.value)} />}
       </div>
-      {customer && <p><strong>{customer.name || customer.phone}</strong> {customer.due > 0 && <span className="red">{t(`owes ${cash(customer.due)}`, `আগের বাকি ${cash(customer.due)}`)}</span>} {settings?.points.earnPer ? <span className="muted">{t(`${customer.points} points`, `${num(customer.points)} পয়েন্ট`)}</span> : null}</p>}
+      {customer && <p><strong>{customer.name || customer.phone}</strong> {customer.due > 0 && <span className="red">{t(`owes ${cash(customer.due)}`, `আগের বাকি ${cash(customer.due)}`)}</span>}</p>}
+      {customer && points && <PointsLine points={points} />}
+      {willEarn > 0 && <p className="muted">{phone ? t(`This bill gives ${willEarn} points.`, `এই বিলে ${num(willEarn)} পয়েন্ট পাবে।`) : t(`Ask for the phone number: this bill gives ${willEarn} points.`, `ফোন নম্বর চেয়ে নিন, এই বিলে ${num(willEarn)} পয়েন্ট পাবে।`)}</p>}
       <Total rows={left > 0 ? [[t('Still missing', 'আরও লাগবে'), <span className="red" key="l">{cash(left)}</span>, true]] : [[t('Change to give', 'ফেরত দিতে হবে'), cash(Math.max(0, -left)), true]]} />
       {error && <p className="error" role="alert">{error}</p>}
       <Button kind="main" className="pay" disabled={busy || left > 0} onClick={() => send(0)}>{busy ? t('Saving…', 'সেভ হচ্ছে…') : t('Finish the sale', 'বিক্রি শেষ করুন')}</Button>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, newKey, query, useApi, useSlow } from '../api';
 import type { Page, StockProduct } from '../types';
 import { reason } from '../words';
-import { Dialog, Field, Form, Head, Pager, Select, Table, Tabs, Thumb, useAction, useWords } from '../ui/kit';
+import { anyDay, Dates, Dialog, Field, Form, Head, inOrder, Pager, Select, Table, Tabs, Thumb, useAction, useWords } from '../ui/kit';
 
 type Move = { _id: string; at: string; product: string; size: string; change: number; after: number; reason: string; ref?: string; note?: string; staffName?: string };
 
@@ -63,11 +63,12 @@ function Adjust({ p, size, onClose, onDone }: { p: StockProduct; size: string; o
 function Moves() {
   const { t, w, num, time } = useWords();
   const [why, setWhy] = useState('');
+  const [days, setDays] = useState(anyDay);
   const [page, setPage] = useState(1);
-  const { data, loading } = useApi<Page<Move>>(`/admin/stock/moves${query({ reason: why, page })}`);
+  const { data, loading } = useApi<Page<Move>>(`/admin/stock/moves${query({ reason: why, ...inOrder(days), page })}`);
   return (
     <>
-      <div className="filters-row"><Select label={t('Reason', 'কারণ')} value={why} onChange={(e) => { setWhy(e.target.value); setPage(1); }}><option value="">{t('All', 'সব')}</option>{Object.keys(reason).map((r) => <option key={r} value={r}>{w(reason[r])}</option>)}</Select></div>
+      <div className="filters-row"><Select label={t('Reason', 'কারণ')} value={why} onChange={(e) => { setWhy(e.target.value); setPage(1); }}><option value="">{t('All', 'সব')}</option>{Object.keys(reason).map((r) => <option key={r} value={r}>{w(reason[r])}</option>)}</Select><Dates value={days} onChange={(d) => { setDays(d); setPage(1); }} /></div>
       <Table rows={data?.items} loading={loading} id={(m) => m._id} empty={t('No history yet.', 'এখনো কোনো ইতিহাস নেই।')} columns={[
         { name: t('Piece', 'কাপড়'), main: true, cell: (m) => `${m.product}, ${m.size}` },
         { name: t('Time', 'সময়'), cell: (m) => time(m.at) },

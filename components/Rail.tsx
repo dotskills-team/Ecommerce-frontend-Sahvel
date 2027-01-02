@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { asset } from '@/lib/asset';
-import { categories } from '@/lib/categories';
 import type { RailPiece } from '@/lib/types';
+import { useCategories } from './Categories';
 import { HeroPiece } from './HeroPiece';
 import { HeroScroll } from './HeroScroll';
 import { useLang } from './Lang';
@@ -36,7 +36,7 @@ export function Rail({ products }: { products: RailPiece[] }) {
 
   const shown = products.find((p) => off.some((o) => o.id === p.id && !o.leaving));
   const scene = (shown && scenes[shown.id]) ?? plain;
-  const category = categories.find((c) => c.id === (shown?.category ?? 'jackets'))!;
+  const category = useCategories().find((c) => c.id === shown?.category);
 
   /** Take a piece down (the one that was down goes back), or with null just hang it back. */
   const change = useCallback((next: RailPiece | null) => {
@@ -137,7 +137,7 @@ export function Rail({ products }: { products: RailPiece[] }) {
             <div className="hero-tools">
               <button ref={hangBack} className="wide" onClick={() => change(null)}>{t('Hang it back', 'ঝুলিয়ে রাখুন')}</button>
             </div>
-            <Link className="wide" href={`/shop/${category.id}`}>{t(`See all ${category.short}`, `সব ${category.bn.short} দেখুন`)}</Link>
+            {category && <Link className="wide" href={`/shop/${category.id}`}>{t(`See all ${category.short}`, `সব ${category.bn.short} দেখুন`)}</Link>}
           </div>
         ) : (
           <p className="wide">{t('Tap a piece to take it down.', 'কাপড়ে চাপ দিলে নেমে আসবে।')}{' '}<br />{t('Scroll, and watch it move.', 'স্ক্রল করে দেখুন কী হয়।')}</p>

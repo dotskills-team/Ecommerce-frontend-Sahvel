@@ -50,6 +50,7 @@ const notSold = ['panjabi', 'punjabi', 'পাঞ্জাবি', 'saree', 'sar
 const banglish = new Set('ache ase asche nai koto dam daam lagbe lagbo kothay kothai koi dekhao dekhan dekhi dekhaw ki ki? vai bhai chai apnader apnar amar ami tumi kom beshi valo bhalo kivabe kibhabe kemne kmne kinbo nibo pabo pawa jabe hobe kon kobe kokhon khola moddhe modhe niche upore sosta shosta dami aro ar jonno dorkar thikana dokan ferot bodol taka hajar kalo sada shada lal nil neel sobuj dhonnobad salam assalamu achen acho parbo diben den sathe genji'.split(' '));
 
 const asks: { id: string; words: string[] }[] = [
+  { id: 'points', words: ['point', 'points', 'bonus', 'পয়েন্ট', 'পয়েন্ট', 'বোনাস'] },
   { id: 'delivery', words: ['delivery', 'deliver', 'shipping', 'courier', 'ডেলিভারি', 'কুরিয়ার', 'পাঠা', 'pathaben', 'pathano'] },
   { id: 'pay', words: ['payment', 'pay', 'bkash', 'nagad', 'rocket', 'cod', 'cash', 'card', 'বিকাশ', 'নগদ', 'পেমেন্ট', 'ক্যাশ'] },
   { id: 'back', words: ['return', 'exchange', 'refund', 'ferot', 'bodol', 'ফেরত', 'বদল', 'এক্সচেঞ্জ'] },
@@ -65,6 +66,8 @@ const later: { id: string; words: string[] }[] = [
   { id: 'hello', words: ['hi', 'hello', 'hey', 'hlw', 'salam', 'assalamu', 'হাই', 'হ্যালো', 'সালাম', 'আসসালামু'] },
 ];
 
+/** categories that `kinds` above already knows */
+const known = new Set(['jackets', 'shirts', 'trousers', 'knitwear', 'tees', 'blazers']);
 const clothes = ['clothes', 'kapor', 'কাপড়', 'all', 'sob', 'সব'];
 const fabricNames: Record<string, string> = { cotton: 'সুতি', linen: 'লিনেন', wool: 'উলের', denim: 'ডেনিম' };
 
@@ -118,7 +121,8 @@ export function answer(message: string, products: Product[], memory: Memory, inf
   const money = (n: number) => cash(n, lang);
   const map = { href: mapLink, label: t('ম্যাপে দেখুন', 'Open the map') };
   const { shop, lines, note } = site.address[lang];
-  const place = `${shop}, ${lines.join(', ')} (${note})`;
+  const written = info?.contact.address[lang];
+  const place = written || `${shop}, ${lines.join(', ')} (${note})`;
 
   // the owner's own answers come first
   const own = info?.chat.find((c) => c.words.some((word) => { const parts = tidy(word).split(/[^a-z0-9\u0980-\u09ff]+/).filter(Boolean); return parts.length > 0 && parts.every((part) => tokens.includes(part)); }));
@@ -128,7 +132,19 @@ export function answer(message: string, products: Product[], memory: Memory, inf
   const rules: Record<string, Record<Lang, string> | undefined> = info ? { delivery: info.policies.delivery, pay: info.policies.payment, back: info.policies.returns, hours: info.contact.hours } : {};
   const rule = rules[ask ?? ''];
   if (rule?.bn && rule.en) return say(rule.bn, rule.en);
-  if (ask === 'phone' && info?.contact.phone) return say(`দোকানের ফোন: ${info.contact.phone}`, `The shop’s phone: ${info.contact.phone}`);
+  if (ask === 'points') {
+    const p = info?.points;
+    if (!p) return say('এখন পয়েন্টের কোনো অফার চালু নেই।', 'There are no points at the moment.');
+    return say(
+      [p.earnPer > 0 && `প্রতি ${money(p.earnPer)} কেনায় ১ পয়েন্ট`, p.target > 0 && `এক মাসে ${money(p.target)} কিনলে ${count(p.bonus, 'bn')} পয়েন্ট বোনাস`, `১ পয়েন্টের দাম ${money(p.value)}`].filter(Boolean).join('। ') + '। সব সময় একই মোবাইল নম্বর দেবেন।',
+      [p.earnPer > 0 && `1 point for every ${money(p.earnPer)}`, p.target > 0 && `${p.bonus} bonus points when you buy for ${money(p.target)} in one month`, `1 point is worth ${money(p.value)}`].filter(Boolean).join('. ') + '. Always give the same mobile number.',
+      { link: { href: '/rules#points', label: lang === 'bn' ? 'পয়েন্টের নিয়ম' : 'How points work' } },
+    );
+  }
+  if (ask === 'phone' && (info?.contact.phone || info?.contact.whatsapp)) {
+    const { phone, whatsapp } = info.contact;
+    return say([phone && `দোকানের ফোন: ${phone}`, whatsapp && `WhatsApp: ${whatsapp}`].filter(Boolean).join('। '), [phone && `The shop’s phone: ${phone}`, whatsapp && `WhatsApp: ${whatsapp}`].filter(Boolean).join('. '));
+  }
   if (ask === 'delivery' && areas.length) return say(`ডেলিভারি চার্জ: ${areas.map((a) => `${a.name.bn} ${money(a.charge)}`).join(', ')}।`, `Delivery charges: ${areas.map((a) => `${a.name.en} ${money(a.charge)}`).join(', ')}.`);
   if (ask === 'pay' && areas.length) return say('ক্যাশ অন ডেলিভারি: কাপড় হাতে পেয়ে টাকা দেবেন।', 'Cash on delivery: you pay when the clothes arrive.');
 
@@ -143,7 +159,16 @@ export function answer(message: string, products: Product[], memory: Memory, inf
     case 'where': return say('আমাদের দোকান: ' + place, 'You’ll find us at: ' + place, { link: map });
   }
 
-  if (any(tokens, notSold)) return say('দুঃখিত, এটা আমাদের কাছে নেই। আমাদের আছে জ্যাকেট, শার্ট, ড্রেস, প্যান্ট, সোয়েটার, টি-শার্ট, পোলো আর ব্লেজার।', 'Sorry, we don’t have that. We have jackets, shirts, dresses, trousers, knitwear, T-shirts, polos and blazers.', { chips: hello[lang].slice(0, 2) });
+  // a category that the owner added later: its names are the words to look for
+  const same = (w: string) => w.replace(/^punjabi/, 'panjabi').replace(/^(sari|shari)/, 'saree');
+  const theirs = (info?.categories ?? []).filter((c) => !known.has(c.id)).find((c) => any(tokens.map(same), [c.name, c.short, c.bn.name, c.bn.short].flatMap((n) => tidy(n).split(/[^a-z0-9\u0980-\u09ff]+/)).filter((w) => w.length > 2).map(same)));
+  if (theirs) {
+    const list = products.filter((p) => p.category === theirs.id);
+    const link = { href: `/shop/${theirs.id}`, label: t('সব দেখুন', 'See all') };
+    return list.length ? say(`${theirs.bn.name}: ${count(list.length, 'bn')}টা আছে।`, `${theirs.name}: we have ${list.length}.`, { products: list.slice(0, PAGE), link }) : say(`${theirs.bn.name} শিগগিরই আসছে।`, `${theirs.name} are coming soon.`);
+  }
+  const names = (info?.categories ?? []).map((c) => t(c.bn.short, c.short)).join(', ');
+  if (any(tokens, notSold)) return say(`দুঃখিত, এটা আমাদের কাছে নেই। আমাদের আছে: ${names}।`, `Sorry, we don’t have that. We have: ${names}.`, { chips: hello[lang].slice(0, 2) });
 
   // What are they looking for?
   const found: Filter = {};

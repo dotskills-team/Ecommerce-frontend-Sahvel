@@ -8,9 +8,10 @@ import { orderError, sendOrder, type PlacedOrder, type Quote } from '@/lib/order
 import type { ShopInfo } from '@/lib/shop';
 import { useCart } from './CartProvider';
 import { useLang } from './Lang';
+import { PointsForOrder } from './PointsInfo';
 import { OrderStatus } from './TrackOrder';
 
-export function Checkout({ delivery, phone }: { delivery: ShopInfo['delivery']; phone: string }) {
+export function Checkout({ delivery, phone, points, askEmail }: { delivery: ShopInfo['delivery']; phone: string; points?: ShopInfo['points']; askEmail?: boolean }) {
   const { lang, t, of, cash } = useLang();
   const { lines, ready, clear } = useCart();
   const [area, setArea] = useState(delivery.areas.length === 1 ? delivery.areas[0].id : '');
@@ -40,6 +41,7 @@ export function Checkout({ delivery, phone }: { delivery: ShopInfo['delivery']; 
         <h2>{t('Thank you, we have your order', 'ধন্যবাদ, আপনার অর্ডার পেয়েছি')}</h2>
         <p>{t('We will call you to confirm it. Pay when you receive the clothes.', 'নিশ্চিত করতে আমরা আপনাকে ফোন করব। কাপড় হাতে পেয়ে টাকা দেবেন।')}</p>
         <OrderStatus order={placed} />
+        <p className="pay-note">{t('See where your order is at any time under "My order" at the top of the website.', 'অর্ডার কোথায় আছে, যেকোনো সময় ওয়েবসাইটের উপরের "আমার অর্ডার" থেকে দেখতে পারবেন।')}</p>
       </div>
     );
   }
@@ -57,7 +59,7 @@ export function Checkout({ delivery, phone }: { delivery: ShopInfo['delivery']; 
     key.current ||= crypto.randomUUID();
     try {
       const text = (n: string) => String(form.get(n) ?? '').trim();
-      const order = await sendOrder<PlacedOrder>('', { clientKey: key.current, lines: JSON.parse(cart), area, ...(coupon && { coupon }), name: text('name'), phone: text('phone'), address: text('address'), note: text('note') });
+      const order = await sendOrder<PlacedOrder>('', { clientKey: key.current, lines: JSON.parse(cart), area, ...(coupon && { coupon }), name: text('name'), phone: text('phone'), ...(text('email') && { email: text('email') }), address: text('address'), note: text('note') });
       try { localStorage.setItem('sahvel-last-order', JSON.stringify({ no: order.no, phone: text('phone') })); } catch { /* private mode */ }
       setPlaced(order);
       clear();
@@ -74,6 +76,7 @@ export function Checkout({ delivery, phone }: { delivery: ShopInfo['delivery']; 
       <div className="checkout-fields">
         <label>{t('Your name', 'আপনার নাম')}<input name="name" autoComplete="name" required maxLength={80} /></label>
         <label>{t('Mobile number', 'মোবাইল নম্বর')}<input name="phone" type="tel" autoComplete="tel" required placeholder="01XXXXXXXXX" maxLength={20} /></label>
+        {askEmail && <label>{t('E-mail, for news about your order (optional)', 'ইমেইল, অর্ডারের খবর পেতে (না দিলেও চলবে)')}<input name="email" type="email" autoComplete="email" maxLength={120} /></label>}
         <label>{t('Delivery area', 'ডেলিভারির এলাকা')}
           <select value={area} required onChange={(e) => setArea(e.target.value)}><option value="">{t('Choose', 'বেছে নিন')}</option>{delivery.areas.map((a) => <option key={a.id} value={a.id}>{a.name[lang]}, {a.charge ? cash(a.charge) : t('free', 'ফ্রি')}</option>)}</select></label>
         <label>{t('Full address', 'পুরো ঠিকানা')}<textarea name="address" autoComplete="street-address" required rows={3} maxLength={300} placeholder={t('House, road, village or area, upazila', 'বাড়ি, রাস্তা, গ্রাম বা মহল্লা, উপজেলা')} /></label>
@@ -97,6 +100,7 @@ export function Checkout({ delivery, phone }: { delivery: ShopInfo['delivery']; 
             <div className="sum"><dt>{t('Total', 'মোট')}</dt><dd>{cash(quote.total)}</dd></div>
           </dl>
         )}
+        {quote && points && <PointsForOrder points={points} goods={quote.subtotal - quote.discount} />}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="solid wide" disabled={busy || !quote || gone.length > 0}>{busy ? t('Sending…', 'পাঠানো হচ্ছে…') : t('Place the order', 'অর্ডার করুন')}</button>
         <p className="pay-note">{t('Cash on delivery: you pay when the clothes arrive.', 'ক্যাশ অন ডেলিভারি: কাপড় হাতে পেয়ে টাকা দেবেন।')}</p>

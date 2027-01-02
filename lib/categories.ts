@@ -1,4 +1,5 @@
-/** The shop's categories, in menu order. `id` is the address (/shop/jackets), `cover` a photo in public/photos. */
+/** The categories the shop began with, used only when there is no backend; the real list is kept in the dashboard (Categories).
+ * `id` is the address (/shop/jackets), `cover` a photo in public/photos. */
 export const categories = [
   { id: 'jackets', name: 'Jackets & Coats', short: 'Jackets', bn: { name: 'জ্যাকেট ও কোট', short: 'জ্যাকেট' }, cover: 'wool', tint: '#ecc868' },
   { id: 'shirts', name: 'Shirts & Dresses', short: 'Shirts', bn: { name: 'শার্ট ও ড্রেস', short: 'শার্ট' }, cover: 'hearts', tint: '#ee9f98' },
@@ -9,3 +10,4 @@ export const categories = [
 ] as const;
 
 export type CategoryId = (typeof categories)[number]['id'];
+export type ShopCategory = { id: string; name: string; short: string; bn: { name: string; short: string }; cover: string; tint: string };

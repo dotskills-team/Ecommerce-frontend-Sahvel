@@ -1,5 +1,5 @@
 import { banglaFabrics, banglaTexts } from './bangla';
-import type { CategoryId } from './categories';
+import { categories, type CategoryId, type ShopCategory } from './categories';
 import type { Product, RailPiece } from './types';
 
 /**
@@ -121,7 +121,23 @@ async function readProducts(): Promise<Product[]> {
   const first = await read<Answer>('/products?limit=100');
   if (!first) return samples;
   const rest = await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => read<Answer>(`/products?limit=100&page=${i + 2}`)));
-  return [first, ...rest].flatMap((page) => page?.items ?? []).map(shape);
+  return onShow([first, ...rest].flatMap((page) => page?.items ?? [])).then((list) => list.map(shape));
+}
+
+/** The categories in the order of the dashboard. */
+export async function getCategories(): Promise<ShopCategory[]> {
+  return (await read<{ items: ShopCategory[] }>('/categories'))?.items ?? [...categories];
+}
+/** A hidden category hides its products too. */
+async function onShow<P extends Product>(list: P[]): Promise<P[]> {
+  const shown = new Set((await getCategories()).map((c) => c.id));
+  return list.filter((p) => shown.has(p.category));
+}
+
+export type Review = { _id: string; name: string; rating: number; text?: string; createdAt: string };
+/** The newest reviews that the shop has approved. */
+export async function getReviews(id: string): Promise<Review[]> {
+  return (await read<{ items: Review[] }>(`/reviews/${encodeURIComponent(id)}?limit=20`))?.items ?? [];
 }
 
 /** The pieces hanging in the hero and "New in" are chosen in the dashboard, under Settings. */
@@ -129,17 +145,19 @@ const getHome = () => read<{ hero: ApiProduct[]; newIn: ApiProduct[] }>('/home')
 
 export async function getRail(): Promise<RailPiece[]> {
   const home = await getHome();
+  const hero = await onShow(home?.hero ?? []);
   if (!home?.hero.length) return sampleRail();
-  return home.hero.map(({ rail: hanging, ...p }) => ({ ...shape(p), ...hanging! }));
+  return hero.map(({ rail: hanging, ...p }) => ({ ...shape(p), ...hanging! }));
 }
 
 export async function getNew(): Promise<Product[]> {
   const home = await getHome();
-  if (home?.newIn.length) return home.newIn.map(shape);
+  const fresh = await onShow(home?.newIn ?? []);
+  if (fresh.length) return fresh.map(shape);
   return home ? (await getProducts()).slice(0, 5) : newIds.map((id) => samples.find((p) => p.id === id)!);
 }
 
-export async function getCategory(category: CategoryId): Promise<Product[]> {
+export async function getCategory(category: string): Promise<Product[]> {
   return (await getProducts()).filter((p) => p.category === category);
 }
 

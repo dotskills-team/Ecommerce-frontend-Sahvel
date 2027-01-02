@@ -10,7 +10,8 @@ import type { Me } from '@/lib/backend';
 import { api } from '../api';
 import { menu } from '../nav';
 import { role } from '../words';
-import { Button, Dialog, Field, Form, ToastProvider, useAction, useWords } from './kit';
+import { NewOrders, useWaiting } from './NewOrders';
+import { Button, Check, Dialog, Field, Form, ToastProvider, useAction, useWords } from './kit';
 
 const MeContext = createContext<Me | null>(null);
 export function useMe() {
@@ -28,7 +29,8 @@ export function Needs({ permission, children }: { permission: string; children: 
 
 function Menu({ onGo }: { onGo?: () => void }) {
   const { can } = useMe();
-  const { w } = useWords();
+  const { w, t, num } = useWords();
+  const { count } = useWaiting();
   const path = usePathname();
   return (
     <nav className="side-menu">
@@ -39,7 +41,7 @@ function Menu({ onGo }: { onGo?: () => void }) {
             <p>{w(group.name)}</p>
             {items.map((i) => (
               <Link key={i.href} href={i.href} onClick={onGo} aria-current={path === i.href ? 'page' : undefined}>
-                <svg viewBox="0 0 24 24" aria-hidden><path d={i.icon} /></svg>{w(i.name)}
+                <svg viewBox="0 0 24 24" aria-hidden><path d={i.icon} /></svg>{w(i.name)}{i.href === '/dashboard/orders' && count > 0 && <b className="menu-count" aria-label={t(`${count} new`, `${num(count)}টি নতুন`)}>{num(count)}</b>}
               </Link>
             ))}
           </div>
@@ -50,8 +52,9 @@ function Menu({ onGo }: { onGo?: () => void }) {
 }
 
 function Account() {
-  const { me } = useMe();
+  const { me, can } = useMe();
   const { t, w } = useWords();
+  const { sound, setSound } = useWaiting();
   const [open, setOpen] = useState(false);
   const { busy, error, run } = useAction();
   return (
@@ -63,6 +66,7 @@ function Account() {
             <Field label={t('Current password', 'এখনকার পাসওয়ার্ড')} name="current" type="password" autoComplete="current-password" required />
             <Field label={t('New password', 'নতুন পাসওয়ার্ড')} name="next" type="password" autoComplete="new-password" minLength={10} required hint={t('At least 10 characters', 'অন্তত ১০ অক্ষর')} />
           </Form>
+          {can('order.manage') && <Check label={t('Ring when a website order comes in', 'ওয়েবসাইটে নতুন অর্ডার এলে আওয়াজ দিন')} checked={sound} onChange={(e) => setSound(e.target.checked)} />}
           <Button onClick={() => run(async () => { await api('POST', '/auth/logout'); window.location.assign('/dashboard/login'); }, null)}>{t('Log out', 'লগ আউট')}</Button>
         </Dialog>
       )}
@@ -78,6 +82,7 @@ export function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
   return (
     <MeContext value={me}>
       <ToastProvider>
+       <NewOrders>
         <div className={`dash shell${path === '/dashboard/pos' ? ' at-pos' : ''}`}>
           <aside className="side"><Link href="/dashboard" className="side-logo"><Logo /></Link><Menu /></aside>
           <div className="top">
@@ -91,6 +96,7 @@ export function Shell({ me, children }: { me: Me; children: React.ReactNode }) {
             <Button kind="quiet" onClick={() => setOpen(false)}>{t('Close', 'বন্ধ করুন')}</Button><Menu onGo={() => setOpen(false)} />
           </Modal>
         </div>
+       </NewOrders>
       </ToastProvider>
     </MeContext>
   );

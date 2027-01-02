@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { categories, type CategoryId } from '@/lib/categories';
+import { getCategories } from '@/lib/catalog';
 import type { Product } from '@/lib/types';
 import { T } from './Lang';
 import { ShopList } from './ShopList';
 
-export function ShopPage({ title, current, products }: { title: React.ReactNode; current?: CategoryId; products: Product[] }) {
+export async function ShopPage({ title, current, products }: { title: React.ReactNode; current?: string; products: Product[] }) {
+  const categories = await getCategories();
   return (
     <main className="page">
       <h1>{title}</h1>
