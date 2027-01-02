@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { photo } from '@/lib/asset';
-import { api, query, useApi, useSlow } from '../api';
+import { api, newKey, query, useApi, useSlow } from '../api';
 import type { Category, List, Page, StockProduct, Variant } from '../types';
 import { Badge, Button, Check, Dialog, Field, Head, Pager, Select, Table, Thumb, useAction, useWords } from '../ui/kit';
 import { Barcode } from '../ui/Barcode';
@@ -84,7 +84,7 @@ function ProductForm({ product, categories, onClose, onSaved }: { product?: Stoc
       else {
         const id = `${slugOf(body.name) || 'item'}-${Date.now().toString(36).slice(-4)}`;
         await api('POST', '/admin/catalog/products', { id, ...body });
-        for (const r of rows) if (Number(r.first) > 0) await api('POST', '/admin/stock/adjust', { productId: id, size: r.size, reason: 'opening', qty: Number(r.first) });
+        for (const r of rows) if (Number(r.first) > 0) await api('POST', '/admin/stock/adjust', { clientKey: newKey(), productId: id, size: r.size, reason: 'opening', qty: Number(r.first) });
       }
       onSaved();
     });
